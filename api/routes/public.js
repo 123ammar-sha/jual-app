@@ -1,0 +1,361 @@
+import { Router } from 'express';
+import crypto from 'node:crypto';
+import { query, withTransaction } from '../lib/db.js';
+import { snap } from '../lib/midtrans.js';
+
+const router = Router();
+
+function calcHaversineKm(lat1, lng1, lat2, lng2) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  const straightKm = 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return straightKm * 1.3;
+}
+
+function generateOrderCode() {
+  const datePart = new Date().toISOString().slice(2, 10).replace(/-/g, '');
+  const randPart = crypto.randomBytes(3).toString('hex').toUpperCase();
+  return `NB-${datePart}-${randPart}`;
+}
+
+// GET /api/catalog (Produk, Paket, Settings, & Lokasi Pickup)
+router.get('/catalog', async (_req, res) => {
+  try {
+    const [productsRes, bundlesRes, settingsRes, pickupRes] = await Promise.all([
+      query(
+        'SELECT id, name, description, weight_info, price, image_url, story_image_url, story_text, is_featured_story, is_active FROM products WHERE is_active = TRUE ORDER BY created_at ASC'
+      ),
+      query(
+        'SELECT id, name, description, required_qty, bundle_price FROM bundles WHERE is_active = TRUE ORDER BY created_at ASC'
+      ),
+      query('SELECT * FROM store_settings WHERE id = 1'),
+      query(
+        'SELECT id, name, address_detail, operational_hours, maps_link, latitude, longitude FROM pickup_locations WHERE is_active = TRUE ORDER BY created_at ASC'
+      )
+    ]);
+    res.json({
+      products: productsRes.rows,
+      bundles: bundlesRes.rows,
+      settings: settingsRes.rows[0] || null,
+      pickup_locations: pickupRes.rows
+    });
+  } catch (err) {
+    console.error('GET /api/catalog error:', err);
+    res.status(500).json({ error: 'Gagal memuat katalog' });
+  }
+});
+
+// POST /api/orders (Full PO, tanpa validasi stok)
+router.post('/orders', async (req, res) => {
+  try {
+    const {
+      customer_name,
+      customer_wa,
+      delivery_method,
+      pickup_location_name,
+      address,
+      delivery_lat,
+      delivery_lng,
+      payment_method,
+      items = [],
+      bundles = []
+    } = req.body;
+
+    const settingsRes = await query('SELECT * FROM store_settings WHERE id = 1');
+    const settings = settingsRes.rows[0];
+    if (settings && !settings.is_po_open) {
+      return res.status(400).json({ error: 'PO sedang tutup sementara. Nantikan batch berikutnya.' });
+    }
+
+    if (!customer_name || !customer_wa) {
+      return res.status(400).json({ error: 'Nama dan nomor WhatsApp wajib diisi' });
+    }
+    if (!['PICKUP', 'DELIVERY'].includes(delivery_method)) {
+      return res.status(400).json({ error: 'Metode penerimaan tidak valid' });
+    }
+    if (delivery_method === 'DELIVERY' && (!address || !address.trim())) {
+      return res.status(400).json({ error: 'Alamat pengiriman wajib diisi untuk Delivery' });
+    }
+    if (!['MIDTRANS', 'CASH'].includes(payment_method)) {
+      return res.status(400).json({ error: 'Metode pembayaran tidak valid' });
+    }
+    if (items.length === 0 && bundles.length === 0) {
+      return res.status(400).json({ error: 'Keranjang belanja kosong' });
+    }
+
+    const result = await withTransaction(async (client) => {
+      const orderItemRows = [];
+      let subtotal = 0;
+      let totalPouchQty = 0;
+
+      if (items.length > 0) {
+        const productIds = [...new Set(items.map((i) => i.product_id))];
+        const prodRes = await client.query(
+          'SELECT id, name, price, is_active FROM products WHERE id = ANY($1::uuid[])',
+          [productIds]
+        );
+        const prodMap = new Map(prodRes.rows.map((p) => [p.id, p]));
+
+        for (const item of items) {
+          const prod = prodMap.get(item.product_id);
+          const qty = Number(item.quantity);
+          if (!prod || !prod.is_active || qty <= 0) {
+            throw { status: 400, message: 'Produk tidak tersedia untuk PO saat ini' };
+          }
+          totalPouchQty += qty;
+          subtotal += prod.price * qty;
+          orderItemRows.push({
+            product_id: prod.id,
+            product_name: prod.name,
+            bundle_label: null,
+            quantity: qty,
+            price_each: prod.price
+          });
+        }
+      }
+
+      if (bundles.length > 0) {
+        const bundleIds = [...new Set(bundles.map((b) => b.bundle_id))];
+        const bundleRes = await client.query(
+          'SELECT id, name, required_qty, bundle_price, is_active FROM bundles WHERE id = ANY($1::uuid[])',
+          [bundleIds]
+        );
+        const bundleMap = new Map(bundleRes.rows.map((b) => [b.id, b]));
+
+        const allChoiceProductIds = [
+          ...new Set(bundles.flatMap((b) => (b.choices || []).map((c) => c.product_id)))
+        ];
+        const choiceProdRes = await client.query(
+          'SELECT id, name, is_active FROM products WHERE id = ANY($1::uuid[])',
+          [allChoiceProductIds]
+        );
+        const choiceProdMap = new Map(choiceProdRes.rows.map((p) => [p.id, p]));
+
+        for (const b of bundles) {
+          const bundleDef = bundleMap.get(b.bundle_id);
+          if (!bundleDef || !bundleDef.is_active) {
+            throw { status: 400, message: 'Paket PO tidak valid atau tidak aktif' };
+          }
+          const choices = b.choices || [];
+          const choiceSum = choices.reduce((acc, c) => acc + Number(c.quantity || 0), 0);
+          if (choiceSum !== bundleDef.required_qty) {
+            throw {
+              status: 400,
+              message: `Paket ${bundleDef.name} harus berisi tepat ${bundleDef.required_qty} pouch`
+            };
+          }
+          subtotal += bundleDef.bundle_price;
+          totalPouchQty += choiceSum;
+
+          const priceEach = Math.round(bundleDef.bundle_price / bundleDef.required_qty);
+          for (const c of choices) {
+            const qty = Number(c.quantity);
+            if (qty <= 0) continue;
+            const prod = choiceProdMap.get(c.product_id);
+            if (!prod || !prod.is_active) {
+              throw { status: 400, message: 'Varian dalam paket tidak tersedia untuk PO' };
+            }
+            orderItemRows.push({
+              product_id: prod.id,
+              product_name: prod.name,
+              bundle_label: bundleDef.name,
+              quantity: qty,
+              price_each: priceEach
+            });
+          }
+        }
+      }
+
+      if (payment_method === 'CASH') {
+        if (bundles.length > 0 || totalPouchQty > 5) {
+          throw {
+            status: 400,
+            message: 'Pembayaran tunai hanya untuk pesanan eceran maksimal 5 pouch tanpa Paket PO Kardus'
+          };
+        }
+      }
+
+      let shippingCost = 0;
+      if (delivery_method === 'DELIVERY') {
+        if (delivery_lat != null && delivery_lng != null && settings) {
+          const distKm = calcHaversineKm(
+            Number(settings.origin_lat ?? -7.5666),
+            Number(settings.origin_lng ?? 110.8167),
+            Number(delivery_lat),
+            Number(delivery_lng)
+          );
+          const maxKm = Number(settings.max_delivery_km ?? 15.0);
+          if (distKm > maxKm) {
+            throw {
+              status: 400,
+              message: `Jarak pengiriman (${distKm.toFixed(1)} km) melebihi batas maksimal ${maxKm} km`
+            };
+          }
+          if (bundles.length > 0 && settings.free_shipping_bundle) {
+            shippingCost = 0;
+          } else {
+            const baseFee = Number(settings.base_delivery_fee ?? 3000);
+            const freeRadius = Number(settings.free_radius_km ?? 2.0);
+            const perKm = Number(settings.price_per_km ?? 2000);
+            const extraKm = Math.max(0, Math.ceil(distKm - freeRadius));
+            shippingCost = baseFee + extraKm * perKm;
+          }
+        } else {
+          shippingCost = Number(settings?.base_delivery_fee ?? 3000);
+        }
+      }
+
+      const totalAmount = subtotal + shippingCost;
+      const orderCode = generateOrderCode();
+      const storedAddress = delivery_method === 'PICKUP' ? null : address.trim();
+
+      const paymentStatus = payment_method === 'CASH' ? 'UNPAID_CASH' : 'PENDING';
+      const orderStatus = payment_method === 'CASH' ? 'PENDING_CONFIRMATION' : 'WAITING_PAYMENT';
+
+      const orderInsert = await client.query(
+        `INSERT INTO orders (
+          order_code, customer_name, customer_wa, delivery_method,
+          pickup_location_name, address, delivery_lat, delivery_lng,
+          shipping_cost, delivery_fee, total_amount, payment_method,
+          payment_status, order_status
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+        RETURNING id, order_code, total_amount, payment_method, payment_status, order_status`,
+        [
+          orderCode,
+          customer_name.trim(),
+          customer_wa.trim(),
+          delivery_method,
+          delivery_method === 'PICKUP' ? pickup_location_name || null : null,
+          storedAddress,
+          delivery_method === 'DELIVERY' && delivery_lat != null ? Number(delivery_lat) : null,
+          delivery_method === 'DELIVERY' && delivery_lng != null ? Number(delivery_lng) : null,
+          shippingCost,
+          shippingCost,
+          totalAmount,
+          payment_method,
+          paymentStatus,
+          orderStatus
+        ]
+      );
+
+      const order = orderInsert.rows[0];
+
+      for (const item of orderItemRows) {
+        await client.query(
+          `INSERT INTO order_items (order_id, product_id, product_name, bundle_label, quantity, price_each)
+           VALUES ($1,$2,$3,$4,$5,$6)`,
+          [order.id, item.product_id, item.product_name, item.bundle_label, item.quantity, item.price_each]
+        );
+      }
+
+      let snapToken = null;
+      if (payment_method === 'MIDTRANS') {
+        const parameter = {
+          transaction_details: {
+            order_id: order.order_code,
+            gross_amount: order.total_amount
+          },
+          customer_details: {
+            first_name: customer_name.trim(),
+            phone: customer_wa.trim()
+          }
+        };
+        const snapRes = await snap.createTransaction(parameter);
+        snapToken = snapRes.token;
+        await client.query('UPDATE orders SET midtrans_token = $1 WHERE id = $2', [snapToken, order.id]);
+      }
+
+      return {
+        order_code: order.order_code,
+        total_amount: order.total_amount,
+        payment_method: order.payment_method,
+        snap_token: snapToken
+      };
+    });
+
+    res.status(201).json(result);
+  } catch (err) {
+    if (err.status) {
+      return res.status(err.status).json({ error: err.message });
+    }
+    console.error('POST /api/orders error:', err);
+    res.status(500).json({ error: 'Gagal membuat pesanan' });
+  }
+});
+
+// GET /api/tickets/:orderCode
+router.get('/tickets/:orderCode', async (req, res) => {
+  try {
+    const { orderCode } = req.params;
+    const orderRes = await query(
+      `SELECT id, order_code, customer_name, delivery_method, pickup_location_name, shipping_cost,
+              total_amount, payment_method, payment_status, order_status, created_at
+       FROM orders WHERE order_code = $1`,
+      [orderCode]
+    );
+
+    if (orderRes.rows.length === 0) {
+      return res.status(404).json({ error: 'Tiket pesanan tidak ditemukan' });
+    }
+
+    const order = orderRes.rows[0];
+
+    // Sinkronisasi status langsung ke Midtrans jika masih PENDING (berguna saat testing lokal tanpa webhook/ngrok)
+    if (order.payment_method === 'MIDTRANS' && order.payment_status === 'PENDING') {
+      try {
+        const statusRes = await snap.transaction.status(orderCode);
+        const txStatus = statusRes.transaction_status;
+        const fraudStatus = statusRes.fraud_status;
+
+        if (txStatus === 'settlement' || (txStatus === 'capture' && fraudStatus === 'accept')) {
+          await query(
+            `UPDATE orders SET payment_status = 'PAID', order_status = 'READY' WHERE id = $1`,
+            [order.id]
+          );
+          order.payment_status = 'PAID';
+          order.order_status = 'READY';
+        } else if (txStatus === 'expire') {
+          await query(
+            `UPDATE orders SET payment_status = 'EXPIRED', order_status = 'CANCELLED' WHERE id = $1`,
+            [order.id]
+          );
+          order.payment_status = 'EXPIRED';
+          order.order_status = 'CANCELLED';
+        } else if (['cancel', 'deny'].includes(txStatus)) {
+          await query(
+            `UPDATE orders SET payment_status = 'FAILED', order_status = 'CANCELLED' WHERE id = $1`,
+            [order.id]
+          );
+          order.payment_status = 'FAILED';
+          order.order_status = 'CANCELLED';
+        }
+      } catch {
+        // Abaikan jika transaksi belum ada di Midtrans atau jaringan bermasalah
+      }
+    }
+
+    const [itemsRes, settingsRes] = await Promise.all([
+      query(
+        'SELECT product_name, bundle_label, quantity, price_each FROM order_items WHERE order_id = $1',
+        [order.id]
+      ),
+      query('SELECT admin_wa FROM store_settings WHERE id = 1')
+    ]);
+
+    res.json({
+      ...order,
+      admin_wa: settingsRes.rows[0]?.admin_wa || '',
+      items: itemsRes.rows
+    });
+  } catch (err) {
+    console.error('GET /api/tickets/:orderCode error:', err);
+    res.status(500).json({ error: 'Gagal memuat tiket pesanan' });
+  }
+});
+
+export default router;

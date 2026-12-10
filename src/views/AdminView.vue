@@ -1,0 +1,1122 @@
+<script setup>
+import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { Html5Qrcode } from 'html5-qrcode';
+import { Plus, Pencil, Trash2, Upload, X, MapPin } from 'lucide-vue-next';
+import MapViewerModal from '../components/MapViewerModal.vue';
+import MapPicker from '../components/MapPicker.vue';
+import { formatIDR } from '../stores/cart.js';
+import { BRAND_NAME } from '../stores/settings.js';
+
+const adminToken = ref(localStorage.getItem('namabray_admin_token') || '');
+const usernameInput = ref('admin');
+const passwordInput = ref('');
+const loginError = ref('');
+const isLoggedIn = ref(false);
+
+const activeTab = ref('summary'); // 'summary' | 'orders' | 'catalog' | 'settings'
+const summary = ref({ online_revenue: 0, cash_revenue: 0, factory_recap: [] });
+const orders = ref([]);
+const products = ref([]);
+const bundles = ref([]);
+const pickupLocations = ref([]);
+const orderFilter = ref('PENDING_CONFIRMATION');
+
+// Map Viewer Modal
+const mapOrder = ref(null);
+
+// QR Scanner & Manual Complete
+const manualOrderCode = ref('');
+const scannerActive = ref(false);
+let html5Qr = null;
+
+// Product Modal & Form
+const showProductModal = ref(false);
+const uploadingImage = ref(false);
+const uploadError = ref('');
+const prodForm = ref({
+  id: null,
+  name: '',
+  description: '',
+  weight_info: '100gr',
+  price: 25000,
+  image_url: '',
+  story_image_url: '',
+  story_text: '',
+  is_featured_story: true,
+  is_active: true
+});
+
+// Bundle Modal & Form
+const showBundleModal = ref(false);
+const bundleForm = ref({
+  id: null,
+  name: '',
+  description: '',
+  required_qty: 20,
+  bundle_price: 450000,
+  is_active: true
+});
+
+// Store Settings Form
+const settingsForm = ref({
+  admin_wa: '6281234567890',
+  is_po_open: true,
+  po_schedule_text: '',
+  pickup_schedule_text: '',
+  marquee_text: '',
+  origin_lat: -7.5666,
+  origin_lng: 110.8167,
+  base_delivery_fee: 3000,
+  free_radius_km: 2.0,
+  price_per_km: 2000,
+  max_delivery_km: 15.0,
+  free_shipping_bundle: false
+});
+const settingsSaved = ref(false);
+
+// Pickup Location Modal & Form
+const showPickupModal = ref(false);
+const pickupForm = ref({
+  id: null,
+  name: '',
+  address_detail: '',
+  operational_hours: 'Jumat, 13.00–17.00 WIB',
+  maps_link: '',
+  latitude: -7.5666,
+  longitude: 110.8167,
+  is_active: true
+});
+
+async function apiFetch(url, options = {}) {
+  const res = await fetch(url, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${adminToken.value}`,
+      ...(options.headers || {})
+    }
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Request gagal');
+  return data;
+}
+
+async function handleLogin() {
+  loginError.value = '';
+  try {
+    const res = await fetch('/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: usernameInput.value, password: passwordInput.value })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Login gagal');
+    adminToken.value = data.token;
+    localStorage.setItem('namabray_admin_token', data.token);
+    isLoggedIn.value = true;
+    await loadAll();
+  } catch (err) {
+    loginError.value = err.message;
+  }
+}
+
+function logout() {
+  localStorage.removeItem('namabray_admin_token');
+  adminToken.value = '';
+  isLoggedIn.value = false;
+}
+
+async function loadAll() {
+  const [sumData, ordData, prodData, bunData, setData, pickData] = await Promise.all([
+    apiFetch('/api/admin/summary'),
+    apiFetch('/api/admin/orders'),
+    apiFetch('/api/admin/products'),
+    apiFetch('/api/admin/bundles'),
+    apiFetch('/api/admin/settings'),
+    apiFetch('/api/admin/pickup-locations')
+  ]);
+  summary.value = sumData;
+  orders.value = ordData.orders || [];
+  products.value = prodData.products || [];
+  bundles.value = bunData.bundles || [];
+  if (setData.settings) settingsForm.value = { ...setData.settings };
+  pickupLocations.value = pickData.pickup_locations || [];
+}
+
+onMounted(async () => {
+  if (adminToken.value) {
+    try {
+      await loadAll();
+      isLoggedIn.value = true;
+    } catch {
+      logout();
+    }
+  }
+});
+
+onUnmounted(() => {
+  stopScanner();
+});
+
+const filteredOrders = computed(() => {
+  if (orderFilter.value === 'ALL') return orders.value;
+  return orders.value.filter((o) => o.order_status === orderFilter.value);
+});
+
+async function approveCash(id) {
+  await apiFetch(`/api/admin/orders/${id}/approve-cash`, { method: 'PATCH' });
+  await loadAll();
+}
+
+async function sendWaReceipt(order) {
+  const cleanWa = (order.customer_wa || '').replace(/\D/g, '');
+  const ticketUrl = `${window.location.origin}/ticket/${order.order_code}`;
+  const statusText =
+    order.payment_status === 'PAID'
+      ? 'LUNAS (Online)'
+      : `BAYAR TUNAI SAAT AMBIL (${formatIDR(order.total_amount)})`;
+
+  const lines = [
+    `Halo ${order.customer_name}, terima kasih telah memesan di ${BRAND_NAME}.`,
+    `Kode Pesanan: *${order.order_code}*`,
+    `Status: ${statusText}`,
+    `Total: ${formatIDR(order.total_amount)}`,
+    ``,
+    `Lihat Nota & QR Code Pengambilan di:`,
+    ticketUrl
+  ];
+
+  const waUrl = `https://wa.me/${cleanWa}?text=${encodeURIComponent(lines.join('\n'))}`;
+  window.open(waUrl, '_blank');
+  await apiFetch(`/api/admin/orders/${order.id}/wa-sent`, { method: 'PATCH' });
+  await loadAll();
+}
+
+async function completeOrder(orderCode) {
+  if (!orderCode) return;
+  await apiFetch(`/api/admin/orders/${encodeURIComponent(orderCode.trim())}/complete`, {
+    method: 'PATCH'
+  });
+  manualOrderCode.value = '';
+  await loadAll();
+}
+
+async function startScanner() {
+  scannerActive.value = true;
+  setTimeout(async () => {
+    try {
+      html5Qr = new Html5Qrcode('qr-reader');
+      await html5Qr.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        async (decodedText) => {
+          manualOrderCode.value = decodedText;
+          await stopScanner();
+        }
+      );
+    } catch {
+      scannerActive.value = false;
+    }
+  }, 100);
+}
+
+async function stopScanner() {
+  if (html5Qr) {
+    try {
+      await html5Qr.stop();
+    } catch {
+      // ignore
+    }
+    html5Qr = null;
+  }
+  scannerActive.value = false;
+}
+
+async function uploadImageFile(file) {
+  const formData = new FormData();
+  formData.append('image', file);
+  const res = await fetch('/api/admin/upload', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken.value}` },
+    body: formData
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal mengunggah gambar');
+  return data.publicUrl;
+}
+
+// Product Modal & CRUD
+function openNewProductModal() {
+  uploadError.value = '';
+  prodForm.value = {
+    id: null,
+    name: '',
+    description: '',
+    weight_info: '100gr',
+    price: 25000,
+    image_url: '',
+    story_image_url: '',
+    story_text: '',
+    is_featured_story: true,
+    is_active: true
+  };
+  showProductModal.value = true;
+}
+
+function openEditProductModal(p) {
+  uploadError.value = '';
+  prodForm.value = {
+    is_featured_story: true,
+    story_image_url: '',
+    story_text: '',
+    ...p
+  };
+  showProductModal.value = true;
+}
+
+async function handleImageUpload(event, field = 'image_url') {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  uploadError.value = '';
+  uploadingImage.value = true;
+  try {
+    prodForm.value[field] = await uploadImageFile(file);
+  } catch (err) {
+    uploadError.value = err.message;
+  } finally {
+    uploadingImage.value = false;
+  }
+}
+
+async function saveProduct() {
+  if (prodForm.value.id) {
+    await apiFetch(`/api/admin/products/${prodForm.value.id}`, {
+      method: 'PUT',
+      body: JSON.stringify(prodForm.value)
+    });
+  } else {
+    await apiFetch('/api/admin/products', {
+      method: 'POST',
+      body: JSON.stringify(prodForm.value)
+    });
+  }
+  showProductModal.value = false;
+  await loadAll();
+}
+
+async function toggleProductStatus(id) {
+  await apiFetch(`/api/admin/products/${id}/toggle`, { method: 'PATCH' });
+  await loadAll();
+}
+
+async function deleteProduct(id) {
+  await apiFetch(`/api/admin/products/${id}`, { method: 'DELETE' });
+  await loadAll();
+}
+
+// Bundle Modal & CRUD
+function openNewBundleModal() {
+  bundleForm.value = {
+    id: null,
+    name: '',
+    description: '',
+    required_qty: 20,
+    bundle_price: 450000,
+    is_active: true
+  };
+  showBundleModal.value = true;
+}
+
+function openEditBundleModal(b) {
+  bundleForm.value = { ...b };
+  showBundleModal.value = true;
+}
+
+async function saveBundle() {
+  if (bundleForm.value.id) {
+    await apiFetch(`/api/admin/bundles/${bundleForm.value.id}`, {
+      method: 'PUT',
+      body: JSON.stringify(bundleForm.value)
+    });
+  } else {
+    await apiFetch('/api/admin/bundles', {
+      method: 'POST',
+      body: JSON.stringify(bundleForm.value)
+    });
+  }
+  showBundleModal.value = false;
+  await loadAll();
+}
+
+async function deleteBundle(id) {
+  await apiFetch(`/api/admin/bundles/${id}`, { method: 'DELETE' });
+  await loadAll();
+}
+
+// Store Settings
+async function saveSettings() {
+  settingsSaved.value = false;
+  await apiFetch('/api/admin/settings', {
+    method: 'PUT',
+    body: JSON.stringify(settingsForm.value)
+  });
+  settingsSaved.value = true;
+  setTimeout(() => (settingsSaved.value = false), 2500);
+}
+
+// Pickup Locations
+function openNewPickupModal() {
+  pickupForm.value = {
+    id: null,
+    name: '',
+    address_detail: '',
+    operational_hours: 'Jumat, 13.00–17.00 WIB',
+    maps_link: '',
+    latitude: -7.5666,
+    longitude: 110.8167,
+    is_active: true
+  };
+  showPickupModal.value = true;
+}
+
+function openEditPickupModal(loc) {
+  pickupForm.value = {
+    latitude: loc.latitude ?? -7.5666,
+    longitude: loc.longitude ?? 110.8167,
+    ...loc
+  };
+  showPickupModal.value = true;
+}
+
+async function savePickup() {
+  if (pickupForm.value.id) {
+    await apiFetch(`/api/admin/pickup-locations/${pickupForm.value.id}`, {
+      method: 'PUT',
+      body: JSON.stringify(pickupForm.value)
+    });
+  } else {
+    await apiFetch('/api/admin/pickup-locations', {
+      method: 'POST',
+      body: JSON.stringify(pickupForm.value)
+    });
+  }
+  showPickupModal.value = false;
+  await loadAll();
+}
+
+async function deletePickup(id) {
+  await apiFetch(`/api/admin/pickup-locations/${id}`, { method: 'DELETE' });
+  await loadAll();
+}
+</script>
+
+<template>
+  <div class="min-h-screen bg-[#FAF8F5] text-[#1E1B18]">
+    <!-- Login Screen -->
+    <div v-if="!isLoggedIn" class="min-h-screen flex items-center justify-center px-4">
+      <form
+        @submit.prevent="handleLogin"
+        class="w-full max-w-sm bg-white border border-[#E5DEC9] rounded-2xl p-8 space-y-5 shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
+      >
+        <div class="text-center">
+          <p class="font-display text-3xl font-bold tracking-wide">{{ BRAND_NAME }}</p>
+          <p class="text-xs font-bold uppercase tracking-wider text-[#5A554E] mt-1">Admin Panel</p>
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-[#5A554E] mb-1.5">
+            Username
+          </label>
+          <input
+            v-model="usernameInput"
+            type="text"
+            required
+            class="w-full bg-[#FAF8F5] rounded-xl border border-[#E5DEC9] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#1E1B18] focus:bg-white"
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-[#5A554E] mb-1.5">
+            Password
+          </label>
+          <input
+            v-model="passwordInput"
+            type="password"
+            required
+            placeholder="Masukkan password"
+            class="w-full bg-[#FAF8F5] rounded-xl border border-[#E5DEC9] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#1E1B18] focus:bg-white"
+          />
+        </div>
+        <p v-if="loginError" class="text-xs font-bold text-red-700">{{ loginError }}</p>
+        <button
+          type="submit"
+          class="w-full bg-[#1E1B18] text-white rounded-xl py-3 text-xs font-bold uppercase tracking-wider shadow-sm"
+        >
+          Masuk
+        </button>
+      </form>
+    </div>
+
+    <!-- Dashboard -->
+    <div v-else class="max-w-6xl mx-auto px-4 sm:px-8 py-8">
+      <!-- Top Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-[#E5DEC9]">
+        <div>
+          <p class="font-display text-2xl sm:text-3xl font-bold tracking-wide">{{ BRAND_NAME }} ADMIN</p>
+          <p class="text-xs font-bold uppercase tracking-wider text-[#5A554E]">
+            Operational Dashboard
+          </p>
+        </div>
+        <div class="flex items-center gap-3">
+          <RouterLink
+            to="/"
+            class="border border-[#E5DEC9] rounded-xl px-4 py-2 text-xs font-bold bg-white hover:bg-[#FAF8F5]"
+          >
+            Lihat Toko
+          </RouterLink>
+          <button
+            type="button"
+            @click="logout"
+            class="bg-[#1E1B18] text-white rounded-xl px-4 py-2 text-xs font-bold"
+          >
+            Keluar
+          </button>
+        </div>
+      </div>
+
+      <!-- Tabs -->
+      <div class="flex gap-2 py-5 border-b border-[#E5DEC9] overflow-x-auto">
+        <button
+          v-for="t in [
+            { k: 'summary', l: 'Rekap Pabrik & Kas' },
+            { k: 'orders', l: 'Pesanan & WA Sender' },
+            { k: 'catalog', l: 'Produk & Paket' },
+            { k: 'settings', l: 'Pengaturan Toko & Pickup' }
+          ]"
+          :key="t.k"
+          type="button"
+          @click="activeTab = t.k"
+          :class="[
+            'px-4 py-2.5 text-xs font-bold uppercase tracking-wider border rounded-xl transition-colors whitespace-nowrap',
+            activeTab === t.k
+              ? 'bg-[#1E1B18] text-white border-[#1E1B18]'
+              : 'bg-white border-[#E5DEC9] text-[#1E1B18]'
+          ]"
+        >
+          {{ t.l }}
+        </button>
+      </div>
+
+      <!-- TAB 1: Rekap Pabrik & Kas -->
+      <div v-if="activeTab === 'summary'" class="py-8 space-y-8">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+          <div class="bg-white border border-[#E5DEC9] rounded-2xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+            <p class="text-xs font-bold uppercase tracking-wider text-[#5A554E]">
+              Pemasukan Online (Midtrans Paid)
+            </p>
+            <p class="font-display text-3xl font-bold mt-2 tabular-nums">
+              {{ formatIDR(summary.online_revenue) }}
+            </p>
+          </div>
+          <div class="bg-white border border-[#E5DEC9] rounded-2xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+            <p class="text-xs font-bold uppercase tracking-wider text-[#5A554E]">
+              Uang Tunai Diterima (Cash Paid)
+            </p>
+            <p class="font-display text-3xl font-bold mt-2 tabular-nums">
+              {{ formatIDR(summary.cash_revenue) }}
+            </p>
+          </div>
+        </div>
+
+        <div class="bg-white border border-[#E5DEC9] rounded-2xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+          <h2 class="font-display text-xl font-bold mb-4">Rekap Belanja Pabrik (Status READY)</h2>
+          <div v-if="summary.factory_recap.length === 0" class="text-sm text-[#5A554E]">
+            Belum ada pesanan berstatus READY.
+          </div>
+          <div v-else class="divide-y divide-[#E5DEC9]">
+            <div
+              v-for="item in summary.factory_recap"
+              :key="item.product_id"
+              class="py-3 flex justify-between text-sm"
+            >
+              <span class="font-medium">{{ item.product_name }}</span>
+              <span class="font-bold tabular-nums">{{ item.total_qty }} pouch</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: Pesanan & WA Sender -->
+      <div v-if="activeTab === 'orders'" class="py-8 space-y-6">
+        <div class="bg-white border border-[#E5DEC9] rounded-2xl p-5 space-y-4 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+          <p class="text-xs font-bold uppercase tracking-wider text-[#5A554E]">
+            Verifikasi Pickup QR & Auto-Purge
+          </p>
+          <div class="flex flex-wrap gap-3">
+            <input
+              v-model="manualOrderCode"
+              type="text"
+              placeholder="Kode Order (misal: NB-261210-A1B2C3)"
+              class="flex-1 min-w-[200px] border border-[#E5DEC9] rounded-xl px-3.5 py-2.5 text-sm bg-[#FAF8F5] focus:outline-none focus:border-[#1E1B18] focus:bg-white"
+            />
+            <button
+              type="button"
+              @click="scannerActive ? stopScanner() : startScanner()"
+              class="border border-[#E5DEC9] rounded-xl px-4 py-2.5 text-xs font-bold uppercase tracking-wider bg-white"
+            >
+              {{ scannerActive ? 'Tutup Scanner' : 'Scan QR Kamera' }}
+            </button>
+            <button
+              type="button"
+              @click="completeOrder(manualOrderCode)"
+              class="bg-[#1E1B18] text-white rounded-xl px-5 py-2.5 text-xs font-bold uppercase tracking-wider"
+            >
+              Terima Tunai / Selesaikan
+            </button>
+          </div>
+          <div v-if="scannerActive" id="qr-reader" class="max-w-xs border border-[#E5DEC9] rounded-xl overflow-hidden" />
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button
+            v-for="f in [
+              { k: 'PENDING_CONFIRMATION', l: 'Perlu Konfirmasi Cash' },
+              { k: 'READY', l: 'Siap Diambil/Dikirim' },
+              { k: 'COMPLETED', l: 'Selesai' },
+              { k: 'ALL', l: 'Semua' }
+            ]"
+            :key="f.k"
+            type="button"
+            @click="orderFilter = f.k"
+            :class="[
+              'px-4 py-2 text-xs font-bold rounded-xl border',
+              orderFilter === f.k ? 'bg-[#1E1B18] text-white border-[#1E1B18]' : 'bg-white border-[#E5DEC9]'
+            ]"
+          >
+            {{ f.l }}
+          </button>
+        </div>
+
+        <div class="space-y-4">
+          <div
+            v-for="o in filteredOrders"
+            :key="o.id"
+            class="bg-white border border-[#E5DEC9] rounded-2xl p-5 space-y-3 shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5DEC9] pb-3">
+              <div>
+                <span class="font-bold text-sm tracking-wider tabular-nums">{{ o.order_code }}</span>
+                <span class="text-xs text-[#5A554E] ml-3">{{ o.customer_name }} ({{ o.customer_wa }})</span>
+              </div>
+              <div class="flex gap-2 text-[11px] font-bold uppercase">
+                <span class="border border-[#E5DEC9] rounded-xl px-2.5 py-0.5">{{ o.payment_method }} · {{ o.payment_status }}</span>
+                <span class="bg-[#FAF8F5] border border-[#E5DEC9] rounded-xl px-2.5 py-0.5">{{ o.order_status }}</span>
+              </div>
+            </div>
+
+            <div class="text-xs text-[#5A554E] space-y-1">
+              <div v-for="(it, idx) in o.items" :key="idx">
+                {{ it.quantity }}× {{ it.product_name }}
+                <span v-if="it.bundle_label">({{ it.bundle_label }})</span>
+              </div>
+              <p class="font-bold text-[#1E1B18] pt-1 tabular-nums">
+                Total: {{ formatIDR(o.total_amount) }} · {{ o.delivery_method }}
+                <span v-if="o.pickup_location_name"> ({{ o.pickup_location_name }})</span>
+                <span v-if="o.address && o.address !== 'DELETED'"> — {{ o.address }}</span>
+              </p>
+            </div>
+
+            <div class="flex flex-wrap gap-2 pt-2">
+              <button
+                v-if="o.order_status === 'PENDING_CONFIRMATION'"
+                type="button"
+                @click="approveCash(o.id)"
+                class="bg-[#1E1B18] text-white rounded-xl px-4 py-2 text-xs font-bold"
+              >
+                Setujui Pesanan Cash
+              </button>
+              <button
+                v-if="o.delivery_method === 'DELIVERY' && o.delivery_lat != null && o.delivery_lng != null"
+                type="button"
+                @click="mapOrder = o"
+                class="inline-flex items-center gap-1.5 border border-[#E5DEC9] rounded-xl px-4 py-2 text-xs font-bold bg-[#FAF8F5] hover:bg-white"
+              >
+                <MapPin :size="13" :stroke-width="2" />
+                <span>Lihat Lokasi Pengiriman</span>
+              </button>
+              <button
+                v-if="o.customer_wa !== 'DELETED'"
+                type="button"
+                @click="sendWaReceipt(o)"
+                class="border border-[#E5DEC9] rounded-xl px-4 py-2 text-xs font-bold bg-white hover:bg-[#FAF8F5]"
+              >
+                {{ o.wa_sent ? 'Kirim Ulang Nota WA' : 'Kirim Nota & QR ke WA' }}
+              </button>
+              <button
+                v-if="o.order_status === 'READY'"
+                type="button"
+                @click="completeOrder(o.order_code)"
+                class="border border-[#E5DEC9] rounded-xl px-4 py-2 text-xs font-bold bg-white hover:bg-[#FAF8F5]"
+              >
+                Selesaikan & Hapus Data Kontak
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: Kelola Produk & Paket -->
+      <div v-if="activeTab === 'catalog'" class="py-8 space-y-10">
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 class="font-display text-2xl font-bold">Daftar Produk (Varian Rasa)</h2>
+              <p class="text-xs text-[#5A554E]">Kelola varian rasa dan status Open/Tutup PO.</p>
+            </div>
+            <button
+              type="button"
+              @click="openNewProductModal"
+              class="inline-flex items-center gap-2 bg-[#1E1B18] text-white rounded-xl px-5 py-2.5 text-xs font-bold uppercase tracking-wider shadow-sm"
+            >
+              <Plus :size="16" :stroke-width="2" />
+              <span>Tambah Produk Baru</span>
+            </button>
+          </div>
+
+          <div class="bg-white border border-[#E5DEC9] rounded-2xl overflow-hidden shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+            <div v-if="products.length === 0" class="p-8 text-center text-sm text-[#5A554E]">
+              Belum ada produk.
+            </div>
+            <div v-else class="divide-y divide-[#E5DEC9]">
+              <div
+                v-for="p in products"
+                :key="p.id"
+                class="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4"
+              >
+                <div class="flex items-center gap-4 min-w-0">
+                  <div class="w-14 h-14 bg-[#F7F5F0] border border-[#E5DEC9] rounded-xl overflow-hidden shrink-0">
+                    <img v-if="p.image_url" :src="p.image_url" :alt="p.name" class="w-full h-full object-cover" />
+                  </div>
+                  <div class="min-w-0">
+                    <p class="font-display text-lg font-bold truncate">{{ p.name }}</p>
+                    <p class="text-xs text-[#5A554E] tabular-nums">
+                      {{ formatIDR(p.price) }} · {{ p.weight_info }}
+                    </p>
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    @click="toggleProductStatus(p.id)"
+                    :class="[
+                      'px-3 py-1.5 rounded-xl border text-xs font-bold',
+                      p.is_active
+                        ? 'bg-[#1E1B18] text-white border-[#1E1B18]'
+                        : 'bg-[#FAF8F5] text-[#5A554E] border-[#E5DEC9]'
+                    ]"
+                  >
+                    {{ p.is_active ? 'OPEN PO' : 'TUTUP PO' }}
+                  </button>
+                  <button
+                    type="button"
+                    @click="openEditProductModal(p)"
+                    class="inline-flex items-center gap-1 border border-[#E5DEC9] rounded-xl px-3 py-1.5 text-xs font-bold bg-white hover:bg-[#FAF8F5]"
+                  >
+                    <Pencil :size="13" :stroke-width="2" />
+                    <span>Edit</span>
+                  </button>
+                  <button
+                    type="button"
+                    @click="deleteProduct(p.id)"
+                    class="inline-flex items-center gap-1 border border-red-200 text-red-700 rounded-xl px-3 py-1.5 text-xs font-bold bg-white hover:bg-red-50"
+                  >
+                    <Trash2 :size="13" :stroke-width="2" />
+                    <span>Hapus</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 class="font-display text-2xl font-bold">Opsi Paket PO Kardus</h2>
+              <p class="text-xs text-[#5A554E]">Atur kapasitas pouch dan harga paket kardus.</p>
+            </div>
+            <button
+              type="button"
+              @click="openNewBundleModal"
+              class="inline-flex items-center gap-2 bg-[#1E1B18] text-white rounded-xl px-5 py-2.5 text-xs font-bold uppercase tracking-wider shadow-sm"
+            >
+              <Plus :size="16" :stroke-width="2" />
+              <span>Tambah Paket Kardus</span>
+            </button>
+          </div>
+
+          <div class="bg-white border border-[#E5DEC9] rounded-2xl overflow-hidden shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+            <div v-if="bundles.length === 0" class="p-8 text-center text-sm text-[#5A554E]">
+              Belum ada paket kardus.
+            </div>
+            <div v-else class="divide-y divide-[#E5DEC9]">
+              <div
+                v-for="b in bundles"
+                :key="b.id"
+                class="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4"
+              >
+                <div>
+                  <p class="font-display text-lg font-bold">{{ b.name }}</p>
+                  <p class="text-xs text-[#5A554E] tabular-nums">
+                    Kapasitas {{ b.required_qty }} pouch · {{ formatIDR(b.bundle_price) }}
+                  </p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    @click="openEditBundleModal(b)"
+                    class="inline-flex items-center gap-1 border border-[#E5DEC9] rounded-xl px-3 py-1.5 text-xs font-bold bg-white hover:bg-[#FAF8F5]"
+                  >
+                    <Pencil :size="13" :stroke-width="2" />
+                    <span>Edit</span>
+                  </button>
+                  <button
+                    type="button"
+                    @click="deleteBundle(b.id)"
+                    class="inline-flex items-center gap-1 border border-red-200 text-red-700 rounded-xl px-3 py-1.5 text-xs font-bold bg-white hover:bg-red-50"
+                  >
+                    <Trash2 :size="13" :stroke-width="2" />
+                    <span>Hapus</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: Pengaturan Toko & Pickup -->
+      <div v-if="activeTab === 'settings'" class="py-8 space-y-10">
+        <!-- Store Settings -->
+        <form
+          @submit.prevent="saveSettings"
+          class="bg-white border border-[#E5DEC9] rounded-2xl p-6 space-y-5 shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[#E5DEC9] pb-4">
+            <div>
+              <h2 class="font-display text-2xl font-bold">Jadwal PO & WhatsApp Admin</h2>
+              <p class="text-xs text-[#5A554E]">Perubahan langsung tampil di halaman katalog pelanggan.</p>
+            </div>
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input v-model="settingsForm.is_po_open" type="checkbox" class="w-4 h-4 accent-[#1E1B18]" />
+              <span class="text-xs font-bold uppercase">
+                {{ settingsForm.is_po_open ? 'PO DIBUKA' : 'PO DITUTUP' }}
+              </span>
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Nomor WA Admin</label>
+              <input v-model="settingsForm.admin_wa" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Jadwal Open PO</label>
+              <input v-model="settingsForm.po_schedule_text" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Jadwal Ready Pickup</label>
+              <input v-model="settingsForm.pickup_schedule_text" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+            </div>
+          </div>
+
+          <div class="text-sm">
+            <label class="block text-xs font-bold uppercase mb-1">Teks Berjalan (Marquee) Sebelum Footer</label>
+            <input
+              v-model="settingsForm.marquee_text"
+              placeholder="Contoh: BRONIS KERING RENYAH • OPEN PO SETIAP SENIN–RABU"
+              class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]"
+            />
+          </div>
+
+          <!-- Pengaturan Titik Awal & Tarif Ongkir -->
+          <div class="border-t border-[#E5DEC9] pt-5 space-y-4 text-sm">
+            <div>
+              <h3 class="font-display text-xl font-bold">Pengaturan Titik Awal & Tarif Ongkir</h3>
+              <p class="text-xs text-[#5A554E]">Titik pusat kurir dan rumus perhitungan jarak otomatis.</p>
+            </div>
+
+            <MapPicker
+              :lat="Number(settingsForm.origin_lat ?? -7.5666)"
+              :lng="Number(settingsForm.origin_lng ?? 110.8167)"
+              @update:coords="({ lat, lng }) => { settingsForm.origin_lat = lat; settingsForm.origin_lng = lng; }"
+            />
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div>
+                <label class="block text-xs font-bold uppercase mb-1">Tarif Dasar (Rp)</label>
+                <input v-model.number="settingsForm.base_delivery_fee" type="number" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase mb-1">Jarak Dasar (km)</label>
+                <input v-model.number="settingsForm.free_radius_km" type="number" step="0.5" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase mb-1">Tarif / km (Rp)</label>
+                <input v-model.number="settingsForm.price_per_km" type="number" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase mb-1">Maks Jarak (km)</label>
+                <input v-model.number="settingsForm.max_delivery_km" type="number" step="0.5" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+              </div>
+            </div>
+
+            <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-bold">
+              <input v-model="settingsForm.free_shipping_bundle" type="checkbox" class="w-4 h-4 accent-[#1E1B18]" />
+              <span>Gratis Ongkir Khusus Pembelian Paket PO Kardus</span>
+            </label>
+          </div>
+
+          <div class="flex items-center gap-4">
+            <button
+              type="submit"
+              class="bg-[#1E1B18] text-white rounded-xl px-6 py-3 text-xs font-bold uppercase tracking-wider"
+            >
+              Simpan Pengaturan
+            </button>
+            <span v-if="settingsSaved" class="text-xs font-bold text-green-700">Tersimpan!</span>
+          </div>
+        </form>
+
+        <!-- Pickup Locations -->
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 class="font-display text-2xl font-bold">Lokasi Pickup / Store Offline</h2>
+              <p class="text-xs text-[#5A554E]">Titik pengambilan yang dipilih pembeli saat checkout Pickup.</p>
+            </div>
+            <button
+              type="button"
+              @click="openNewPickupModal"
+              class="inline-flex items-center gap-2 bg-[#1E1B18] text-white rounded-xl px-5 py-2.5 text-xs font-bold uppercase tracking-wider"
+            >
+              <Plus :size="16" :stroke-width="2" />
+              <span>Tambah Lokasi</span>
+            </button>
+          </div>
+
+          <div class="bg-white border border-[#E5DEC9] rounded-2xl overflow-hidden shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+            <div v-if="pickupLocations.length === 0" class="p-8 text-center text-sm text-[#5A554E]">
+              Belum ada lokasi pickup.
+            </div>
+            <div v-else class="divide-y divide-[#E5DEC9]">
+              <div
+                v-for="loc in pickupLocations"
+                :key="loc.id"
+                class="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4"
+              >
+                <div>
+                  <p class="font-display text-lg font-bold">{{ loc.name }}</p>
+                  <p class="text-xs text-[#5A554E]">{{ loc.address_detail }} · {{ loc.operational_hours }}</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    @click="openEditPickupModal(loc)"
+                    class="inline-flex items-center gap-1 border border-[#E5DEC9] rounded-xl px-3 py-1.5 text-xs font-bold bg-white"
+                  >
+                    <Pencil :size="13" :stroke-width="2" />
+                    <span>Edit</span>
+                  </button>
+                  <button
+                    type="button"
+                    @click="deletePickup(loc.id)"
+                    class="inline-flex items-center gap-1 border border-red-200 text-red-700 rounded-xl px-3 py-1.5 text-xs font-bold bg-white"
+                  >
+                    <Trash2 :size="13" :stroke-width="2" />
+                    <span>Hapus</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <MapViewerModal :order="mapOrder" @close="mapOrder = null" />
+
+    <!-- Modal Tambah/Edit Produk -->
+    <Teleport to="body">
+      <div v-if="showProductModal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="fixed inset-0 bg-black/45 backdrop-blur-[2px]" @click="showProductModal = false" />
+        <div class="relative z-10 w-full max-w-lg bg-white border border-[#E5DEC9] rounded-2xl shadow-sm overflow-hidden max-h-[90vh] flex flex-col">
+          <div class="px-5 py-4 border-b border-[#E5DEC9] bg-[#FAF8F5] flex items-center justify-between">
+            <h3 class="font-display text-xl font-bold">
+              {{ prodForm.id ? 'Edit Produk' : 'Tambah Produk Baru' }}
+            </h3>
+            <button type="button" @click="showProductModal = false" class="border border-[#E5DEC9] rounded-xl p-1.5 bg-white">
+              <X :size="16" :stroke-width="2" />
+            </button>
+          </div>
+
+          <form @submit.prevent="saveProduct" class="p-5 space-y-4 overflow-y-auto text-sm">
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Nama Varian</label>
+              <input v-model="prodForm.name" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Deskripsi</label>
+              <textarea v-model="prodForm.description" required rows="2" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold uppercase mb-1">Berat</label>
+                <input v-model="prodForm.weight_info" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase mb-1">Harga (Rp)</label>
+                <input v-model.number="prodForm.price" type="number" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">1. Gambar Katalog (Kotak/Utama)</label>
+              <div class="flex items-center gap-3">
+                <label class="inline-flex items-center gap-2 border border-[#E5DEC9] rounded-xl px-4 py-2 text-xs font-bold bg-[#FAF8F5] cursor-pointer">
+                  <Upload :size="14" :stroke-width="2" />
+                  <span>{{ uploadingImage ? 'Mengunggah...' : 'Pilih Gambar' }}</span>
+                  <input type="file" accept="image/*" class="hidden" @change="(e) => handleImageUpload(e, 'image_url')" />
+                </label>
+                <img v-if="prodForm.image_url" :src="prodForm.image_url" class="w-12 h-12 object-cover border border-[#E5DEC9] rounded-xl" />
+              </div>
+              <input v-model="prodForm.image_url" placeholder="Atau tempel URL gambar..." class="mt-2 w-full border border-[#E5DEC9] rounded-xl px-3 py-2 text-xs bg-[#FAF8F5]" />
+            </div>
+
+            <div class="border-t border-[#E5DEC9] pt-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-bold uppercase">2. Gambar Banner Cerita (Landscape)</label>
+                <label class="inline-flex items-center gap-2 text-xs font-bold cursor-pointer">
+                  <input v-model="prodForm.is_featured_story" type="checkbox" class="w-4 h-4 accent-[#1E1B18]" />
+                  <span>Tampilkan di Slider Cerita Atas</span>
+                </label>
+              </div>
+              <div class="flex items-center gap-3">
+                <label class="inline-flex items-center gap-2 border border-[#E5DEC9] rounded-xl px-4 py-2 text-xs font-bold bg-[#FAF8F5] cursor-pointer">
+                  <Upload :size="14" :stroke-width="2" />
+                  <span>{{ uploadingImage ? 'Mengunggah...' : 'Pilih Banner' }}</span>
+                  <input type="file" accept="image/*" class="hidden" @change="(e) => handleImageUpload(e, 'story_image_url')" />
+                </label>
+                <img v-if="prodForm.story_image_url" :src="prodForm.story_image_url" class="w-20 h-12 object-cover border border-[#E5DEC9] rounded-xl" />
+              </div>
+              <input v-model="prodForm.story_image_url" placeholder="Atau tempel URL banner landscape..." class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 text-xs bg-[#FAF8F5]" />
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="block text-xs font-bold uppercase">Cerita Varian (Narasi Slider)</label>
+                  <span class="text-[11px] text-[#5A554E] tabular-nums">
+                    {{ (prodForm.story_text || '').length }} / 170 karakter
+                  </span>
+                </div>
+                <textarea
+                  v-model="prodForm.story_text"
+                  maxlength="170"
+                  rows="2"
+                  placeholder="Cerita singkat di balik varian rasa ini (maks 170 karakter)..."
+                  class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]"
+                />
+              </div>
+              <p v-if="uploadError" class="text-xs text-red-700">{{ uploadError }}</p>
+            </div>
+            <button type="submit" :disabled="uploadingImage" class="w-full bg-[#1E1B18] text-white rounded-xl py-3 text-xs font-bold uppercase tracking-wider">
+              Simpan Produk
+            </button>
+          </form>
+        </div>
+      </div>
+    </Teleport>
+
+    <!-- Modal Tambah/Edit Paket Kardus -->
+    <Teleport to="body">
+      <div v-if="showBundleModal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="fixed inset-0 bg-black/45 backdrop-blur-[2px]" @click="showBundleModal = false" />
+        <div class="relative z-10 w-full max-w-lg bg-white border border-[#E5DEC9] rounded-2xl shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-[#E5DEC9] bg-[#FAF8F5] flex items-center justify-between">
+            <h3 class="font-display text-xl font-bold">
+              {{ bundleForm.id ? 'Edit Paket Kardus' : 'Tambah Paket Kardus' }}
+            </h3>
+            <button type="button" @click="showBundleModal = false" class="border border-[#E5DEC9] rounded-xl p-1.5 bg-white">
+              <X :size="16" :stroke-width="2" />
+            </button>
+          </div>
+          <form @submit.prevent="saveBundle" class="p-5 space-y-4 text-sm">
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Nama Paket</label>
+              <input v-model="bundleForm.name" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Deskripsi</label>
+              <textarea v-model="bundleForm.description" rows="2" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold uppercase mb-1">Kapasitas (Pouch)</label>
+                <input v-model.number="bundleForm.required_qty" type="number" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase mb-1">Harga Paket (Rp)</label>
+                <input v-model.number="bundleForm.bundle_price" type="number" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+              </div>
+            </div>
+            <button type="submit" class="w-full bg-[#1E1B18] text-white rounded-xl py-3 text-xs font-bold uppercase tracking-wider">
+              Simpan Paket
+            </button>
+          </form>
+        </div>
+      </div>
+    </Teleport>
+
+    <!-- Modal Tambah/Edit Lokasi Pickup -->
+    <Teleport to="body">
+      <div v-if="showPickupModal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="fixed inset-0 bg-black/45 backdrop-blur-[2px]" @click="showPickupModal = false" />
+        <div class="relative z-10 w-full max-w-lg bg-white border border-[#E5DEC9] rounded-2xl shadow-sm overflow-hidden max-h-[90vh] flex flex-col">
+          <div class="px-5 py-4 border-b border-[#E5DEC9] bg-[#FAF8F5] flex items-center justify-between">
+            <h3 class="font-display text-xl font-bold">
+              {{ pickupForm.id ? 'Edit Lokasi Pickup' : 'Tambah Lokasi Pickup' }}
+            </h3>
+            <button type="button" @click="showPickupModal = false" class="border border-[#E5DEC9] rounded-xl p-1.5 bg-white">
+              <X :size="16" :stroke-width="2" />
+            </button>
+          </div>
+          <form @submit.prevent="savePickup" class="p-5 space-y-4 text-sm overflow-y-auto">
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Nama Lokasi</label>
+              <input v-model="pickupForm.name" required placeholder="Contoh: Kampus UMKA" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Detail Alamat</label>
+              <textarea v-model="pickupForm.address_detail" required rows="2" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Jam Operasional</label>
+              <input v-model="pickupForm.operational_hours" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Pilih Titik Lokasi di Peta</label>
+              <MapPicker
+                :lat="pickupForm.latitude"
+                :lng="pickupForm.longitude"
+                @update:coords="({ lat, lng }) => { pickupForm.latitude = lat; pickupForm.longitude = lng; }"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Link Google Maps (Opsional)</label>
+              <input v-model="pickupForm.maps_link" placeholder="https://maps.google.com/..." class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+            </div>
+            <button type="submit" class="w-full bg-[#1E1B18] text-white rounded-xl py-3 text-xs font-bold uppercase tracking-wider">
+              Simpan Lokasi
+            </button>
+          </form>
+        </div>
+      </div>
+    </Teleport>
+  </div>
+</template>
