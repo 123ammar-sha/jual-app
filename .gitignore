@@ -12,7 +12,7 @@ dist/
 
 # Upload gambar lokal sementara
 public/uploads/
-
+dist/uploads
 # Logs
 *.log
 npm-debug.log*
