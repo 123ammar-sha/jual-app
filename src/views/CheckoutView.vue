@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
-import { MapPin, Truck, CreditCard, Banknote } from 'lucide-vue-next';
+import { MapPin, Truck, QrCode, Building2, Banknote } from 'lucide-vue-next';
 import MapPicker from '../components/MapPicker.vue';
 import {
   cartState,
@@ -22,7 +22,10 @@ const deliveryMethod = ref('PICKUP');
 const selectedPickupLocation = ref('');
 const address = ref('');
 const deliveryCoords = ref({ lat: -7.5666, lng: 110.8167 });
-const paymentMethod = ref('MIDTRANS');
+
+// Pilihan metode bayar: 'QRIS' | 'VA' | 'CASH'
+const paymentOption = ref('QRIS');
+const selectedBank = ref('bri');
 
 const submitting = ref(false);
 const errorMsg = ref('');
@@ -39,8 +42,8 @@ onMounted(async () => {
 });
 
 watch(canPayCash, (allowed) => {
-  if (!allowed && paymentMethod.value === 'CASH') {
-    paymentMethod.value = 'MIDTRANS';
+  if (!allowed && paymentOption.value === 'CASH') {
+    paymentOption.value = 'QRIS';
   }
 });
 
@@ -76,6 +79,7 @@ async function submitOrder() {
 
   submitting.value = true;
   try {
+    const isCash = paymentOption.value === 'CASH';
     const payload = {
       customer_name: customerName.value.trim(),
       customer_wa: `62${cleanedWa}`,
@@ -84,7 +88,9 @@ async function submitOrder() {
       address: deliveryMethod.value === 'DELIVERY' ? address.value.trim() : null,
       delivery_lat: deliveryMethod.value === 'DELIVERY' ? deliveryCoords.value.lat : null,
       delivery_lng: deliveryMethod.value === 'DELIVERY' ? deliveryCoords.value.lng : null,
-      payment_method: paymentMethod.value,
+      payment_method: isCash ? 'CASH' : 'MIDTRANS',
+      payment_channel: isCash ? 'CASH' : paymentOption.value,
+      payment_bank: paymentOption.value === 'VA' ? selectedBank.value : null,
       items: cartState.items.map((i) => ({
         product_id: i.product_id,
         quantity: i.quantity
@@ -106,34 +112,9 @@ async function submitOrder() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Gagal memproses pesanan');
 
-    if (paymentMethod.value === 'CASH') {
-      clearCart();
-      router.push(`/ticket/${data.order_code}`);
-      return;
-    }
-
-    if (window.snap && data.snap_token) {
-      window.snap.pay(data.snap_token, {
-        onSuccess() {
-          clearCart();
-          router.push(`/ticket/${data.order_code}`);
-        },
-        onPending() {
-          clearCart();
-          router.push(`/ticket/${data.order_code}`);
-        },
-        onError() {
-          errorMsg.value = 'Pembayaran gagal atau dibatalkan.';
-        },
-        onClose() {
-          clearCart();
-          router.push(`/ticket/${data.order_code}`);
-        }
-      });
-    } else {
-      clearCart();
-      router.push(`/ticket/${data.order_code}`);
-    }
+    localStorage.setItem('last_active_order', data.order_code);
+    clearCart();
+    router.push(`/ticket/${data.order_code}`);
   } catch (err) {
     errorMsg.value = err.message;
   } finally {
@@ -149,12 +130,12 @@ async function submitOrder() {
 
     <div
       v-if="cartState.items.length === 0 && cartState.bundles.length === 0"
-      class="bg-white border border-[#E5DEC9] rounded-2xl p-10 text-center shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
+      class="bg-white border-2 border-[#141414] rounded-2xl p-10 text-center shadow-sm"
     >
       <p class="font-display text-2xl font-bold">Keranjang belanja kosong</p>
       <RouterLink
         to="/"
-        class="inline-block mt-4 border border-[#E5DEC9] rounded-xl px-6 py-2.5 text-xs font-bold uppercase tracking-wider"
+        class="inline-block mt-4 border-2 border-[#141414] rounded-xl px-6 py-2.5 text-xs font-bold uppercase tracking-wider"
       >
         Kembali ke Katalog
       </RouterLink>
@@ -163,7 +144,7 @@ async function submitOrder() {
     <form
       v-else
       @submit.prevent="submitOrder"
-      class="space-y-6 bg-white border border-[#E5DEC9] rounded-2xl p-6 sm:p-8 shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
+      class="space-y-6 bg-white border-2 border-[#141414] rounded-2xl p-6 sm:p-8 shadow-sm"
     >
       <!-- Data Pembeli -->
       <div class="space-y-4">
@@ -175,7 +156,7 @@ async function submitOrder() {
             v-model="customerName"
             type="text"
             placeholder="Contoh: Rina Wijaya"
-            class="w-full bg-[#FAF8F5] rounded-xl border border-[#E5DEC9] px-3.5 py-3 text-sm text-[#1E1B18] focus:outline-none focus:border-[#1E1B18] focus:bg-white"
+            class="w-full bg-[#FAF8F5] rounded-xl border border-[#E5DEC9] px-3.5 py-3 text-sm text-[#1E1B18] focus:outline-none focus:border-[#141414] focus:bg-white"
           />
         </div>
 
@@ -183,7 +164,7 @@ async function submitOrder() {
           <label class="block text-xs font-bold uppercase tracking-wider text-[#5A554E] mb-2">
             Nomor WhatsApp
           </label>
-          <div class="flex items-stretch rounded-xl border border-[#E5DEC9] bg-[#FAF8F5] overflow-hidden focus-within:border-[#1E1B18] focus-within:bg-white">
+          <div class="flex items-stretch rounded-xl border border-[#E5DEC9] bg-[#FAF8F5] overflow-hidden focus-within:border-[#141414] focus-within:bg-white">
             <span class="px-3.5 flex items-center bg-[#F3ECE1] border-r border-[#E5DEC9] text-sm font-bold text-[#1E1B18] select-none tabular-nums">
               +62
             </span>
@@ -208,9 +189,9 @@ async function submitOrder() {
             type="button"
             @click="deliveryMethod = 'PICKUP'"
             :class="[
-              'p-4 text-left rounded-xl border-[1.5px] transition-all',
+              'p-4 text-left rounded-xl border-2 transition-all',
               deliveryMethod === 'PICKUP'
-                ? 'border-[#1E1B18] bg-[#FAF8F5]'
+                ? 'border-[#141414] bg-[#FAF8F5]'
                 : 'border-[#E5DEC9] bg-white text-[#5A554E]'
             ]"
           >
@@ -223,9 +204,9 @@ async function submitOrder() {
             type="button"
             @click="deliveryMethod = 'DELIVERY'"
             :class="[
-              'p-4 text-left rounded-xl border-[1.5px] transition-all',
+              'p-4 text-left rounded-xl border-2 transition-all',
               deliveryMethod === 'DELIVERY'
-                ? 'border-[#1E1B18] bg-[#FAF8F5]'
+                ? 'border-[#141414] bg-[#FAF8F5]'
                 : 'border-[#E5DEC9] bg-white text-[#5A554E]'
             ]"
           >
@@ -237,14 +218,13 @@ async function submitOrder() {
           </button>
         </div>
 
-        <!-- Pilihan Lokasi Pickup -->
         <div v-if="deliveryMethod === 'PICKUP' && storeConfig.pickupLocations.length > 0" class="mt-4">
           <label class="block text-xs font-bold uppercase tracking-wider text-[#5A554E] mb-2">
             Pilih Lokasi Pickup
           </label>
           <select
             v-model="selectedPickupLocation"
-            class="w-full bg-[#FAF8F5] rounded-xl border border-[#E5DEC9] px-3.5 py-3 text-sm text-[#1E1B18] focus:outline-none focus:border-[#1E1B18]"
+            class="w-full bg-[#FAF8F5] rounded-xl border border-[#E5DEC9] px-3.5 py-3 text-sm text-[#1E1B18] focus:outline-none focus:border-[#141414]"
           >
             <option v-for="loc in storeConfig.pickupLocations" :key="loc.id" :value="loc.name">
               {{ loc.name }} ({{ loc.operational_hours }})
@@ -252,12 +232,12 @@ async function submitOrder() {
           </select>
         </div>
 
-        <!-- Peta Interaktif & Alamat Delivery -->
         <div v-if="deliveryMethod === 'DELIVERY'" class="mt-4 space-y-4">
           <MapPicker
             :lat="deliveryCoords.lat"
             :lng="deliveryCoords.lng"
             @update:coords="(c) => (deliveryCoords = c)"
+            @update:address="(addr) => { if (!address.trim()) address = addr; }"
           />
           <div>
             <label class="block text-xs font-bold uppercase tracking-wider text-[#5A554E] mb-2">
@@ -267,50 +247,94 @@ async function submitOrder() {
               v-model="address"
               rows="2"
               placeholder="Contoh: Rumah cat putih sebelah warung, pagar hitam..."
-              class="w-full bg-[#FAF8F5] rounded-xl border border-[#E5DEC9] px-3.5 py-3 text-sm text-[#1E1B18] focus:outline-none focus:border-[#1E1B18] focus:bg-white"
+              class="w-full bg-[#FAF8F5] rounded-xl border border-[#E5DEC9] px-3.5 py-3 text-sm text-[#1E1B18] focus:outline-none focus:border-[#141414] focus:bg-white"
             />
           </div>
         </div>
       </div>
 
-      <!-- Metode Pembayaran -->
-      <div>
-        <label class="block text-xs font-bold uppercase tracking-wider text-[#5A554E] mb-2">
+      <!-- Metode Pembayaran (Custom UI: QRIS / VA / Cash) -->
+      <div class="space-y-3">
+        <label class="block text-xs font-bold uppercase tracking-wider text-[#5A554E]">
           Metode Pembayaran
         </label>
-        <div class="grid grid-cols-2 gap-3">
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <button
             type="button"
-            @click="paymentMethod = 'MIDTRANS'"
+            @click="paymentOption = 'QRIS'"
             :class="[
-              'p-4 text-left rounded-xl border-[1.5px] transition-all',
-              paymentMethod === 'MIDTRANS'
-                ? 'border-[#1E1B18] bg-[#FAF8F5]'
+              'p-4 text-left rounded-xl border-2 transition-all',
+              paymentOption === 'QRIS'
+                ? 'border-[#141414] bg-[#FAF8F5]'
                 : 'border-[#E5DEC9] bg-white text-[#5A554E]'
             ]"
           >
-            <CreditCard :size="18" :stroke-width="2" class="mb-2" />
-            <p class="text-xs font-bold uppercase tracking-wider">Online (QRIS / VA)</p>
-            <p class="text-xs mt-1 text-[#5A554E]">Verifikasi otomatis</p>
+            <QrCode :size="18" :stroke-width="2" class="mb-2" />
+            <p class="text-xs font-bold uppercase tracking-wider">QRIS</p>
+            <p class="text-[11px] mt-1 text-[#5A554E]">GoPay, OVO, DANA, M-Banking</p>
+          </button>
+
+          <button
+            type="button"
+            @click="paymentOption = 'VA'"
+            :class="[
+              'p-4 text-left rounded-xl border-2 transition-all',
+              paymentOption === 'VA'
+                ? 'border-[#141414] bg-[#FAF8F5]'
+                : 'border-[#E5DEC9] bg-white text-[#5A554E]'
+            ]"
+          >
+            <Building2 :size="18" :stroke-width="2" class="mb-2" />
+            <p class="text-xs font-bold uppercase tracking-wider">Virtual Account</p>
+            <p class="text-[11px] mt-1 text-[#5A554E]">BRI, BNI, Mandiri, Permata</p>
           </button>
 
           <button
             type="button"
             :disabled="!canPayCash"
-            @click="paymentMethod = 'CASH'"
+            @click="paymentOption = 'CASH'"
             :class="[
-              'p-4 text-left rounded-xl border-[1.5px] transition-all disabled:opacity-40',
-              paymentMethod === 'CASH'
-                ? 'border-[#1E1B18] bg-[#FAF8F5]'
+              'p-4 text-left rounded-xl border-2 transition-all disabled:opacity-40',
+              paymentOption === 'CASH'
+                ? 'border-[#141414] bg-[#FAF8F5]'
                 : 'border-[#E5DEC9] bg-white text-[#5A554E]'
             ]"
           >
             <Banknote :size="18" :stroke-width="2" class="mb-2" />
             <p class="text-xs font-bold uppercase tracking-wider">Tunai (Cash)</p>
-            <p class="text-xs mt-1 text-[#5A554E]">
-              {{ canPayCash ? 'Maks 5 pouch eceran' : 'Paket PO besar wajib online' }}
+            <p class="text-[11px] mt-1 text-[#5A554E]">
+              {{ canPayCash ? 'Maks 5 pouch eceran' : 'Paket PO wajib online' }}
             </p>
           </button>
+        </div>
+
+        <!-- Pilihan Bank VA -->
+        <div v-if="paymentOption === 'VA'" class="pt-1">
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-[#5A554E] mb-2">
+            Pilih Bank Virtual Account
+          </label>
+          <div class="grid grid-cols-4 gap-2">
+            <button
+              v-for="b in [
+                { k: 'bri', l: 'BRI' },
+                { k: 'bni', l: 'BNI' },
+                { k: 'mandiri', l: 'Mandiri' },
+                { k: 'permata', l: 'Permata' }
+              ]"
+              :key="b.k"
+              type="button"
+              @click="selectedBank = b.k"
+              :class="[
+                'py-2 rounded-xl border-2 text-xs font-bold uppercase transition-colors',
+                selectedBank === b.k
+                  ? 'bg-[#141414] text-white border-[#141414]'
+                  : 'bg-white text-[#141414] border-[#E5DEC9]'
+              ]"
+            >
+              {{ b.l }}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -343,9 +367,17 @@ async function submitOrder() {
       <button
         type="submit"
         :disabled="submitting || (deliveryMethod === 'DELIVERY' && deliveryCalc.isOutOfRange)"
-        class="w-full bg-[#1E1B18] text-white rounded-xl py-4 text-xs font-bold uppercase tracking-wider shadow-sm disabled:opacity-50"
+        class="w-full bg-[#141414] text-white rounded-xl py-4 text-xs font-bold uppercase tracking-wider shadow-sm disabled:opacity-50"
       >
-        {{ submitting ? 'Memproses...' : paymentMethod === 'CASH' ? 'Buat Tiket Tunai' : 'Bayar Sekarang' }}
+        {{
+          submitting
+            ? 'Memproses...'
+            : paymentOption === 'CASH'
+            ? 'Buat Tiket Tunai'
+            : paymentOption === 'VA'
+            ? `Buat Virtual Account ${selectedBank.toUpperCase()}`
+            : 'Buat Kode QRIS'
+        }}
       </button>
     </form>
   </div>

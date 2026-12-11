@@ -28,19 +28,30 @@ function isActive(path) {
 
 <template>
   <header class="sticky top-0 z-40">
-    <!-- Top Announcement Bar (Auto-hide saat scroll > 40px) -->
+    <!-- Top Announcement Bar (Seamless Slow Marquee + Auto-hide saat scroll > 40px) -->
     <div
       :class="[
-        'bg-[#1E1B18] text-white flex items-center justify-center px-4 text-[11px] font-medium tracking-wide text-center transition-all duration-300 overflow-hidden',
+        'bg-[#141414] text-white flex items-center text-[11px] font-medium tracking-wide transition-all duration-300 overflow-hidden whitespace-nowrap marquee-group',
         isScrolled ? 'max-h-0 opacity-0' : 'max-h-10 h-9 opacity-100'
       ]"
     >
-      <span v-if="storeConfig.settings.is_po_open" class="truncate">
-        OPEN PO: {{ storeConfig.settings.po_schedule_text }} · PICKUP: {{ storeConfig.settings.pickup_schedule_text }}
-      </span>
-      <span v-else class="truncate">
-        PO SEDANG TUTUP SEMENTARA — NANTIKAN BATCH BERIKUTNYA
-      </span>
+      <div
+        v-for="track in 2"
+        :key="track"
+        class="flex shrink-0 items-center animate-marquee-slow"
+      >
+        <template v-for="n in 4" :key="`${track}-${n}`">
+          <span class="px-5">
+            <template v-if="storeConfig.settings.is_po_open">
+              OPEN PO: {{ storeConfig.settings.po_schedule_text }} · PICKUP: {{ storeConfig.settings.pickup_schedule_text }}
+            </template>
+            <template v-else>
+              PO SEDANG TUTUP SEMENTARA — NANTIKAN BATCH BERIKUTNYA
+            </template>
+          </span>
+          <span class="text-[#FACC15] text-xs">✦</span>
+        </template>
+      </div>
     </div>
 
     <!-- Sticky Header (grid-cols-[auto_1fr_auto] di mobile agar brand 1 baris utuh) -->

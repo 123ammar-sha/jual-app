@@ -17,22 +17,25 @@
   background-size: 160px 160px;
 }
 
-@keyframes marqueeLoop {
+@keyframes marqueeTrack {
   0% {
     transform: translateX(0%);
   }
 
   100% {
-    transform: translateX(-50%);
+    transform: translateX(-100%);
   }
 }
 
-.animate-marquee {
-  display: flex;
-  width: max-content;
-  animation: marqueeLoop 26s linear infinite;
+.animate-marquee-track {
+  animation: marqueeTrack 28s linear infinite;
 }
 
-.animate-marquee:hover {
+.animate-marquee-slow {
+  animation: marqueeTrack 34s linear infinite;
+}
+
+.marquee-group:hover .animate-marquee-track,
+.marquee-group:hover .animate-marquee-slow {
   animation-play-state: paused;
 }

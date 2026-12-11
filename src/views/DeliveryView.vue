@@ -92,12 +92,14 @@ function useMyLocation() {
 }
 
 async function searchLocation() {
-  if (!searchQuery.value.trim()) return;
+  const q = searchQuery.value.trim();
+  if (q.length < 3) {
+    searchResults.value = [];
+    return;
+  }
   try {
-    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(
-      searchQuery.value.trim()
-    )}`;
-    const res = await fetch(url);
+    const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`);
+    if (!res.ok) throw new Error('Gagal');
     searchResults.value = await res.json();
   } catch {
     geoError.value = 'Gagal mencari alamat.';

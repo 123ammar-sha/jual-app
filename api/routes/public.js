@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
 import { query, withTransaction } from '../lib/db.js';
-import { snap } from '../lib/midtrans.js';
+import { coreApi } from '../lib/midtrans.js';
 
 const router = Router();
 
@@ -62,6 +62,8 @@ router.post('/orders', async (req, res) => {
       delivery_lat,
       delivery_lng,
       payment_method,
+      payment_channel = 'QRIS',
+      payment_bank = 'bri',
       items = [],
       bundles = []
     } = req.body;
@@ -253,28 +255,86 @@ router.post('/orders', async (req, res) => {
         );
       }
 
-      let snapToken = null;
+      let paymentChannel = payment_method === 'CASH' ? 'CASH' : payment_channel;
+      let paymentQrUrl = null;
+      let paymentVaNumber = null;
+      let paymentBankUsed = null;
+      let paymentExpiresAt = null;
+
       if (payment_method === 'MIDTRANS') {
-        const parameter = {
-          transaction_details: {
-            order_id: order.order_code,
-            gross_amount: order.total_amount
-          },
-          customer_details: {
-            first_name: customer_name.trim(),
-            phone: customer_wa.trim()
-          }
+        const txDetails = {
+          order_id: order.order_code,
+          gross_amount: order.total_amount
         };
-        const snapRes = await snap.createTransaction(parameter);
-        snapToken = snapRes.token;
-        await client.query('UPDATE orders SET midtrans_token = $1 WHERE id = $2', [snapToken, order.id]);
+        const custDetails = {
+          first_name: customer_name.trim(),
+          phone: customer_wa.trim()
+        };
+
+        if (payment_channel === 'VA') {
+          const bank = (payment_bank || 'bri').toLowerCase();
+          paymentBankUsed = bank.toUpperCase();
+          let chargePayload;
+
+          if (bank === 'permata') {
+            chargePayload = {
+              payment_type: 'permata',
+              transaction_details: txDetails,
+              customer_details: custDetails
+            };
+          } else if (bank === 'mandiri') {
+            chargePayload = {
+              payment_type: 'echannel',
+              echannel: { bill_info1: 'Pembayaran:', bill_info2: order.order_code },
+              transaction_details: txDetails,
+              customer_details: custDetails
+            };
+          } else {
+            chargePayload = {
+              payment_type: 'bank_transfer',
+              bank_transfer: { bank },
+              transaction_details: txDetails,
+              customer_details: custDetails
+            };
+          }
+
+          const chargeRes = await coreApi.charge(chargePayload);
+          if (chargeRes.va_numbers?.[0]?.va_number) {
+            paymentVaNumber = chargeRes.va_numbers[0].va_number;
+          } else if (chargeRes.permata_va_number) {
+            paymentVaNumber = chargeRes.permata_va_number;
+          } else if (chargeRes.bill_key) {
+            paymentVaNumber = `${chargeRes.bill_key} (Kode: ${chargeRes.biller_code})`;
+          }
+          paymentExpiresAt = chargeRes.expiry_time || null;
+        } else {
+          paymentChannel = 'QRIS';
+          const chargeRes = await coreApi.charge({
+            payment_type: 'qris',
+            transaction_details: txDetails,
+            customer_details: custDetails
+          });
+          const qrAction = (chargeRes.actions || []).find((a) => a.name === 'generate-qr-code');
+          paymentQrUrl = qrAction?.url || null;
+          paymentExpiresAt = chargeRes.expiry_time || null;
+        }
+
+        await client.query(
+          `UPDATE orders
+           SET payment_channel = $1, payment_qr_url = $2, payment_va_number = $3,
+               payment_bank = $4, payment_expires_at = $5
+           WHERE id = $6`,
+          [paymentChannel, paymentQrUrl, paymentVaNumber, paymentBankUsed, paymentExpiresAt, order.id]
+        );
+      } else {
+        await client.query(`UPDATE orders SET payment_channel = 'CASH' WHERE id = $1`, [order.id]);
       }
 
       return {
         order_code: order.order_code,
         total_amount: order.total_amount,
         payment_method: order.payment_method,
-        snap_token: snapToken
+        payment_channel: paymentChannel
       };
     });
 
@@ -288,13 +348,87 @@ router.post('/orders', async (req, res) => {
   }
 });
 
+// GET /api/geocode?q=... (Photon Location-Biased + Fallback Nominatim Indonesia)
+router.get('/geocode', async (req, res) => {
+  try {
+    const q = (req.query.q || '').toString().trim();
+    if (q.length < 3) return res.json([]);
+
+    const settingsRes = await query('SELECT origin_lat, origin_lng FROM store_settings WHERE id = 1');
+    const originLat = Number(settingsRes.rows[0]?.origin_lat ?? -7.5666);
+    const originLng = Number(settingsRes.rows[0]?.origin_lng ?? 110.8167);
+
+    // 1. Coba Photon API dengan location bias toko
+    try {
+      const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${originLat}&lon=${originLng}&limit=6`;
+      const pRes = await fetch(photonUrl, {
+        headers: { 'User-Agent': 'BrownisCintaWebApp/1.0', Accept: 'application/json' }
+      });
+      if (pRes.ok) {
+        const pData = await pRes.json();
+        const features = pData.features || [];
+        if (features.length > 0) {
+          const mapped = features.map((f, idx) => {
+            const props = f.properties || {};
+            const coords = f.geometry?.coordinates || [0, 0];
+            const parts = [props.name, props.street, props.district || props.locality, props.city, props.state]
+              .filter(Boolean);
+            return {
+              place_id: props.osm_id || `photon-${idx}`,
+              lat: coords[1],
+              lon: coords[0],
+              display_name: parts.join(', ') || q
+            };
+          });
+          return res.json(mapped);
+        }
+      }
+    } catch {
+      // Lanjut fallback ke Nominatim
+    }
+
+    // 2. Fallback ke Nominatim Indonesia
+    const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=id&limit=5&q=${encodeURIComponent(q)}`;
+    const response = await fetch(nomUrl, {
+      headers: {
+        'User-Agent': 'BrownisCintaWebApp/1.0',
+        Accept: 'application/json'
+      }
+    });
+    if (!response.ok) return res.status(502).json({ error: 'Gagal menghubungi layanan peta' });
+    const data = await response.json();
+    res.json(data);
+  } catch (err) {
+    console.error('GET /api/geocode error:', err);
+    res.status(500).json({ error: 'Gagal mencari alamat' });
+  }
+});
+
+// GET /api/reverse-geocode?lat=...&lon=...
+router.get('/reverse-geocode', async (req, res) => {
+  try {
+    const { lat, lon } = req.query;
+    if (!lat || !lon) return res.status(400).json({ error: 'Koordinat wajib diisi' });
+    const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`;
+    const response = await fetch(url, {
+      headers: { 'User-Agent': 'BrownisCintaWebApp/1.0', Accept: 'application/json' }
+    });
+    if (!response.ok) return res.json({ display_name: '' });
+    const data = await response.json();
+    res.json({ display_name: data.display_name || '' });
+  } catch {
+    res.json({ display_name: '' });
+  }
+});
+
 // GET /api/tickets/:orderCode
 router.get('/tickets/:orderCode', async (req, res) => {
   try {
     const { orderCode } = req.params;
     const orderRes = await query(
       `SELECT id, order_code, customer_name, delivery_method, pickup_location_name, shipping_cost,
-              total_amount, payment_method, payment_status, order_status, created_at
+              total_amount, payment_method, payment_channel, payment_qr_url, payment_va_number,
+              payment_bank, payment_expires_at, payment_status, order_status, created_at
        FROM orders WHERE order_code = $1`,
       [orderCode]
     );
@@ -305,10 +439,10 @@ router.get('/tickets/:orderCode', async (req, res) => {
 
     const order = orderRes.rows[0];
 
-    // Sinkronisasi status langsung ke Midtrans jika masih PENDING (berguna saat testing lokal tanpa webhook/ngrok)
+    // Sinkronisasi status langsung ke Midtrans CoreApi jika masih PENDING
     if (order.payment_method === 'MIDTRANS' && order.payment_status === 'PENDING') {
       try {
-        const statusRes = await snap.transaction.status(orderCode);
+        const statusRes = await coreApi.transaction.status(orderCode);
         const txStatus = statusRes.transaction_status;
         const fraudStatus = statusRes.fraud_status;
 
@@ -355,6 +489,45 @@ router.get('/tickets/:orderCode', async (req, res) => {
   } catch (err) {
     console.error('GET /api/tickets/:orderCode error:', err);
     res.status(500).json({ error: 'Gagal memuat tiket pesanan' });
+  }
+});
+
+// PATCH /api/tickets/:orderCode/cancel
+router.patch('/tickets/:orderCode/cancel', async (req, res) => {
+  try {
+    const { orderCode } = req.params;
+    const orderRes = await query(
+      'SELECT id, payment_method, payment_status, order_status FROM orders WHERE order_code = $1',
+      [orderCode]
+    );
+    if (orderRes.rows.length === 0) {
+      return res.status(404).json({ error: 'Pesanan tidak ditemukan' });
+    }
+    const order = orderRes.rows[0];
+    if (!['PENDING', 'UNPAID_CASH'].includes(order.payment_status)) {
+      return res.status(400).json({ error: 'Pesanan ini tidak dapat dibatalkan lagi' });
+    }
+
+    if (order.payment_method === 'MIDTRANS') {
+      try {
+        await coreApi.transaction.cancel(orderCode);
+      } catch {
+        // Abaikan jika transaksi belum tercatat di Midtrans
+      }
+    }
+
+    const updated = await query(
+      `UPDATE orders
+       SET payment_status = 'FAILED', order_status = 'CANCELLED'
+       WHERE id = $1
+       RETURNING order_code, payment_status, order_status`,
+      [order.id]
+    );
+
+    res.json(updated.rows[0]);
+  } catch (err) {
+    console.error('PATCH /api/tickets/:orderCode/cancel error:', err);
+    res.status(500).json({ error: 'Gagal membatalkan pesanan' });
   }
 });
 

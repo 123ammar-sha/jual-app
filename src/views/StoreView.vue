@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue';
-import { Package, ShoppingBag, MapPin, Clock, ExternalLink } from 'lucide-vue-next';
+import { Package, ShoppingBag, MapPin, Clock, ExternalLink, Receipt } from 'lucide-vue-next';
 import ProductDetailSheet from '../components/ProductDetailSheet.vue';
 import BundlePickerSheet from '../components/BundlePickerSheet.vue';
 import HeroStoryCarousel from '../components/HeroStoryCarousel.vue';
@@ -11,6 +11,7 @@ const products = ref([]);
 const bundles = ref([]);
 const loading = ref(true);
 const errorMsg = ref('');
+const lastActiveOrder = ref(localStorage.getItem('last_active_order') || '');
 
 const purchaseMode = ref('SINGLE');
 const selectedProduct = ref(null);
@@ -70,6 +71,22 @@ onMounted(async () => {
         </div>
       </div>
     </section>
+
+    <!-- Smart Banner Pesanan Terakhir -->
+    <div v-if="lastActiveOrder" class="max-w-6xl mx-auto px-4 sm:px-8 pt-6">
+      <div class="bg-white border-2 border-[#141414] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        <div class="flex items-center gap-2.5 text-xs font-bold">
+          <Receipt :size="16" :stroke-width="2" class="text-[#B8860B]" />
+          <span>Anda memiliki pesanan aktif: <span class="tabular-nums">{{ lastActiveOrder }}</span></span>
+        </div>
+        <RouterLink
+          :to="`/ticket/${lastActiveOrder}`"
+          class="bg-[#141414] text-white rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wider"
+        >
+          Cek Status Pesanan Terakhir
+        </RouterLink>
+      </div>
+    </div>
 
     <!-- Hero Story Carousel (Tepat di Atas Katalog) -->
     <HeroStoryCarousel :products="products" @select="(p) => (selectedProduct = p)" />
@@ -274,17 +291,21 @@ onMounted(async () => {
       </div>
     </section>
 
-    <!-- Running Text / Infinite Marquee Loop Sebelum Footer -->
+    <!-- Running Text / Seamless Dual-Track Marquee Sebelum Footer -->
     <section
       v-if="storeConfig.settings.marquee_text"
-      class="border-t border-[#E5DEC9] py-6 overflow-hidden"
+      class="border-t border-[#E5DEC9] py-6 overflow-hidden whitespace-nowrap flex marquee-group"
     >
-      <div class="animate-marquee flex items-center gap-8 whitespace-nowrap">
-        <template v-for="n in 6" :key="n">
-          <span class="font-display text-2xl sm:text-3xl font-bold text-[#141414] tracking-wide">
-            {{ storeConfig.settings.marquee_text }}
+      <div
+        v-for="track in 2"
+        :key="track"
+        class="flex shrink-0 items-center animate-marquee-track"
+      >
+        <template v-for="n in 4" :key="`${track}-${n}`">
+          <span class="font-display text-2xl sm:text-3xl font-bold text-[#141414] tracking-wide px-4">
+            {{ BRAND_NAME }} — {{ storeConfig.settings.marquee_text }}
           </span>
-          <span class="text-xl text-[#B8860B]">✦</span>
+          <span class="text-xl text-[#B8860B] px-2">✦</span>
         </template>
       </div>
     </section>

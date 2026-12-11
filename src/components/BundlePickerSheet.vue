@@ -41,6 +41,7 @@ function confirmBundle() {
     .map((p) => ({
       product_id: p.id,
       name: p.name,
+      image_url: p.image_url,
       quantity: counts.value[p.id]
     }));
   addBundleItem(props.bundle, choices);

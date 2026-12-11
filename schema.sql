@@ -58,6 +58,11 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS pickup_location_name VARCHAR(150);
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_lat DOUBLE PRECISION;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_lng DOUBLE PRECISION;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_fee INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_channel VARCHAR(30);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_qr_url TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_va_number VARCHAR(50);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_bank VARCHAR(30);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_expires_at TIMESTAMPTZ;
 
 -- 4. Tabel Detail Item Pesanan (Memecah Satuan maupun Isi Paket Kardus per Varian)
 CREATE TABLE IF NOT EXISTS order_items (
