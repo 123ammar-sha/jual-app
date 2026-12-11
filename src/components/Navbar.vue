@@ -3,7 +3,7 @@ import { ref, onMounted, onUnmounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { ShoppingBag, MessageCircle, Menu, X } from 'lucide-vue-next';
 import { cartState, totalCartCount } from '../stores/cart.js';
-import { storeConfig, getAdminWaUrl, BRAND_NAME } from '../stores/settings.js';
+import { storeConfig, getAdminWaUrl, BRAND_NAME, poStatus } from '../stores/settings.js';
 
 const route = useRoute();
 const isScrolled = ref(false);
@@ -42,11 +42,11 @@ function isActive(path) {
       >
         <template v-for="n in 4" :key="`${track}-${n}`">
           <span class="px-5">
-            <template v-if="storeConfig.settings.is_po_open">
-              OPEN PO: {{ storeConfig.settings.po_schedule_text }} · PICKUP: {{ storeConfig.settings.pickup_schedule_text }}
+            <template v-if="poStatus.isOpen">
+              {{ storeConfig.settings.po_schedule_text }}
             </template>
             <template v-else>
-              PO SEDANG TUTUP SEMENTARA — NANTIKAN BATCH BERIKUTNYA
+              {{ poStatus.badgeText }}
             </template>
           </span>
           <span class="text-[#FACC15] text-xs">✦</span>

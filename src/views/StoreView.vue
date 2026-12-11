@@ -5,7 +5,7 @@ import ProductDetailSheet from '../components/ProductDetailSheet.vue';
 import BundlePickerSheet from '../components/BundlePickerSheet.vue';
 import HeroStoryCarousel from '../components/HeroStoryCarousel.vue';
 import { addSingleItem, formatIDR } from '../stores/cart.js';
-import { storeConfig, setStoreConfig, BRAND_NAME } from '../stores/settings.js';
+import { storeConfig, setStoreConfig, BRAND_NAME, poStatus } from '../stores/settings.js';
 
 const products = ref([]);
 const bundles = ref([]);
@@ -50,10 +50,10 @@ onMounted(async () => {
           <span
             :class="[
               'w-2 h-2 rounded-full inline-block',
-              storeConfig.settings.is_po_open ? 'bg-[#FACC15]' : 'bg-red-400'
+              poStatus.isOpen ? 'bg-[#FACC15]' : 'bg-red-400'
             ]"
           />
-          {{ storeConfig.settings.is_po_open ? 'OPEN PRE-ORDER BATCH MINGGU INI' : 'PO SEDANG TUTUP SEMENTARA' }}
+          {{ poStatus.badgeText }}
         </span>
         <h1 class="font-display text-4xl sm:text-5xl font-bold tracking-tight leading-tight">
           Crispy Brownies, Renyah di Setiap Gigitan
@@ -168,7 +168,7 @@ onMounted(async () => {
                   {{ BRAND_NAME }}
                 </div>
                 <span class="absolute top-2.5 left-2.5 bg-[#141414]/90 text-white px-2.5 py-1 rounded-xl text-[10px] font-bold tracking-wider uppercase">
-                  {{ storeConfig.settings.is_po_open ? 'OPEN PO' : 'TUTUP PO' }}
+                  {{ poStatus.isOpen ? 'OPEN PO' : 'TUTUP PO' }}
                 </span>
               </div>
 
@@ -187,11 +187,11 @@ onMounted(async () => {
                 <div class="pt-3 mt-auto">
                   <button
                     type="button"
-                    :disabled="!storeConfig.settings.is_po_open"
+                    :disabled="!poStatus.isOpen"
                     @click="addSingleItem(p, 1)"
                     class="w-full bg-[#141414] text-white rounded-xl py-2 text-xs font-bold uppercase tracking-wider hover:bg-[#2E2E2E] transition-colors disabled:opacity-40"
                   >
-                    {{ storeConfig.settings.is_po_open ? 'TAMBAH +' : 'PO Sedang Tutup' }}
+                    {{ poStatus.isOpen ? 'TAMBAH +' : 'PO Sedang Tutup' }}
                   </button>
                 </div>
               </div>
@@ -224,11 +224,11 @@ onMounted(async () => {
                 <span class="text-lg font-bold tabular-nums">{{ formatIDR(b.bundle_price) }}</span>
                 <button
                   type="button"
-                  :disabled="!storeConfig.settings.is_po_open"
+                  :disabled="!poStatus.isOpen"
                   @click="selectedBundle = b"
                   class="bg-[#1E1B18] text-white rounded-xl px-5 py-3 text-xs font-bold uppercase tracking-wider disabled:opacity-40"
                 >
-                  {{ storeConfig.settings.is_po_open ? 'Pilih Isi Kardus' : 'PO Tutup' }}
+                  {{ poStatus.isOpen ? 'Pilih Isi Kardus' : 'PO Tutup' }}
                 </button>
               </div>
             </div>

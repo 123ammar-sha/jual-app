@@ -1,11 +1,12 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { Html5Qrcode } from 'html5-qrcode';
-import { Plus, Pencil, Trash2, Upload, X, MapPin } from 'lucide-vue-next';
+import { Plus, Pencil, Trash2, Upload, X, MapPin, Copy, Check, Calendar } from 'lucide-vue-next';
 import MapViewerModal from '../components/MapViewerModal.vue';
 import MapPicker from '../components/MapPicker.vue';
 import { formatIDR } from '../stores/cart.js';
 import { BRAND_NAME } from '../stores/settings.js';
+import { getTodayDateStr, getTomorrowDateStr, formatDateID } from '../utils/schedule.js';
 
 const adminToken = ref(localStorage.getItem('namabray_admin_token') || '');
 const usernameInput = ref('admin');
@@ -14,7 +15,18 @@ const loginError = ref('');
 const isLoggedIn = ref(false);
 
 const activeTab = ref('summary'); // 'summary' | 'orders' | 'catalog' | 'settings'
-const summary = ref({ online_revenue: 0, cash_revenue: 0, factory_recap: [] });
+const summaryDate = ref(getTomorrowDateStr());
+const copiedRecap = ref(false);
+const summary = ref({
+  selected_date: '',
+  online_revenue: 0,
+  cash_revenue: 0,
+  retail_items: [],
+  bundle_boxes: [],
+  grand_total_by_variant: [],
+  total_pouches: 0,
+  total_boxes: 0
+});
 const orders = ref([]);
 const products = ref([]);
 const bundles = ref([]);
@@ -61,6 +73,11 @@ const bundleForm = ref({
 const settingsForm = ref({
   admin_wa: '6281234567890',
   is_po_open: true,
+  auto_schedule_enabled: true,
+  po_open_time: '08:00',
+  po_close_time: '20:00',
+  time_slots: ['Pagi (09.00–12.00)', 'Siang (13.00–17.00)', 'Malam (18.00–20.00)'],
+  cutoff_hour: 20,
   po_schedule_text: '',
   pickup_schedule_text: '',
   marquee_text: '',
@@ -72,7 +89,21 @@ const settingsForm = ref({
   max_delivery_km: 15.0,
   free_shipping_bundle: false
 });
+const newTimeSlot = ref('');
 const settingsSaved = ref(false);
+
+// Toggle Kesiapan Barang (Frontend / localStorage)
+const readyOrdersMap = ref(JSON.parse(localStorage.getItem('namabray_ready_orders') || '{}'));
+function toggleOrderReady(orderCode) {
+  readyOrdersMap.value = {
+    ...readyOrdersMap.value,
+    [orderCode]: !readyOrdersMap.value[orderCode]
+  };
+  localStorage.setItem('namabray_ready_orders', JSON.stringify(readyOrdersMap.value));
+}
+function isOrderReady(orderCode) {
+  return Boolean(readyOrdersMap.value[orderCode]);
+}
 
 // Pickup Location Modal & Form
 const showPickupModal = ref(false);
@@ -126,9 +157,74 @@ function logout() {
   isLoggedIn.value = false;
 }
 
+async function loadSummaryOnly() {
+  summary.value = await apiFetch(`/api/admin/summary?date=${encodeURIComponent(summaryDate.value)}`);
+}
+
+async function setSummaryDate(dateVal) {
+  summaryDate.value = dateVal;
+  await loadSummaryOnly();
+}
+
+async function copyRecapToWa() {
+  const s = summary.value;
+  const dateLabel = s.selected_date === 'all' ? 'Semua Jadwal Aktif' : formatDateID(s.selected_date);
+  const retailSubtotal = (s.retail_items || []).reduce((acc, i) => acc + i.total_qty, 0);
+  const boxPouches = (s.bundle_boxes || []).reduce(
+    (acc, b) => acc + b.items.reduce((x, it) => x + it.qty, 0),
+    0
+  );
+
+  const lines = [
+    `*REKAP PENGAMBILAN PABRIK — ${BRAND_NAME.toUpperCase()}*`,
+    `Jadwal Ambil/Antar: *${dateLabel}*`,
+    ``,
+    `*A. PESANAN SATUAN (ECERAN)*`
+  ];
+
+  if (s.retail_items.length === 0) {
+    lines.push('- (Tidak ada pesanan satuan)');
+  } else {
+    for (const r of s.retail_items) {
+      lines.push(`- ${r.variant_name}: ${r.total_qty} pouch`);
+    }
+  }
+  lines.push(`_Subtotal Satuan: ${retailSubtotal} pouch_`, ``, `*B. PAKET PO KARDUS (PARTAI)*`);
+
+  if (s.bundle_boxes.length === 0) {
+    lines.push('- (Tidak ada paket kardus)');
+  } else {
+    s.bundle_boxes.forEach((b, idx) => {
+      lines.push(`${idx + 1}. *${b.bundle_name}* (${b.order_code} - ${b.customer_name})`);
+      for (const it of b.items) {
+        lines.push(`   • ${it.variant_name}: ${it.qty} pouch`);
+      }
+    });
+  }
+  lines.push(
+    `_Subtotal Kardus: ${s.total_boxes} kardus (${boxPouches} pouch)_`,
+    ``,
+    `--------------------------------`,
+    `*TOTAL KESELURUHAN AMBIL PABRIK:*`
+  );
+
+  for (const g of s.grand_total_by_variant) {
+    lines.push(`• ${g.variant_name}: ${g.total_qty} pouch`);
+  }
+  lines.push(`*GRAND TOTAL: ${s.total_pouches} POUCH (+ ${s.total_boxes} Kardus)*`);
+
+  try {
+    await navigator.clipboard.writeText(lines.join('\n'));
+    copiedRecap.value = true;
+    setTimeout(() => (copiedRecap.value = false), 2500);
+  } catch {
+    // ignore
+  }
+}
+
 async function loadAll() {
   const [sumData, ordData, prodData, bunData, setData, pickData] = await Promise.all([
-    apiFetch('/api/admin/summary'),
+    apiFetch(`/api/admin/summary?date=${encodeURIComponent(summaryDate.value)}`),
     apiFetch('/api/admin/orders'),
     apiFetch('/api/admin/products'),
     apiFetch('/api/admin/bundles'),
@@ -176,9 +272,14 @@ async function sendWaReceipt(order) {
       ? 'LUNAS (Online)'
       : `BAYAR TUNAI SAAT AMBIL (${formatIDR(order.total_amount)})`;
 
+  const schedText = order.scheduled_date
+    ? `${formatDateID(order.scheduled_date)}${order.scheduled_note ? ` (${order.scheduled_note})` : ''}`
+    : '-';
+
   const lines = [
     `Halo ${order.customer_name}, terima kasih telah memesan di ${BRAND_NAME}.`,
     `Kode Pesanan: *${order.order_code}*`,
+    `Jadwal Ambil/Antar: *${schedText}*`,
     `Status: ${statusText}`,
     `Total: ${formatIDR(order.total_amount)}`,
     ``,
@@ -354,6 +455,17 @@ async function deleteBundle(id) {
 }
 
 // Store Settings
+function addTimeSlot() {
+  const val = newTimeSlot.value.trim();
+  if (!val) return;
+  if (!Array.isArray(settingsForm.value.time_slots)) settingsForm.value.time_slots = [];
+  settingsForm.value.time_slots.push(val);
+  newTimeSlot.value = '';
+}
+function removeTimeSlot(idx) {
+  settingsForm.value.time_slots.splice(idx, 1);
+}
+
 async function saveSettings() {
   settingsSaved.value = false;
   await apiFetch('/api/admin/settings', {
@@ -411,7 +523,7 @@ async function deletePickup(id) {
 </script>
 
 <template>
-  <div class="min-h-screen bg-[#FAF8F5] text-[#1E1B18]">
+  <div class="min-h-screen bg-[#FAF8F5] bg-doodle-sticky text-[#1E1B18]">
     <!-- Login Screen -->
     <div v-if="!isLoggedIn" class="min-h-screen flex items-center justify-center px-4">
       <form
@@ -506,7 +618,8 @@ async function deletePickup(id) {
       </div>
 
       <!-- TAB 1: Rekap Pabrik & Kas -->
-      <div v-if="activeTab === 'summary'" class="py-8 space-y-8">
+      <div v-if="activeTab === 'summary'" class="py-8 space-y-6">
+        <!-- Omzet Cards -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
           <div class="bg-white border border-[#E5DEC9] rounded-2xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
             <p class="text-xs font-bold uppercase tracking-wider text-[#5A554E]">
@@ -526,19 +639,125 @@ async function deletePickup(id) {
           </div>
         </div>
 
-        <div class="bg-white border border-[#E5DEC9] rounded-2xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
-          <h2 class="font-display text-xl font-bold mb-4">Rekap Belanja Pabrik (Status READY)</h2>
-          <div v-if="summary.factory_recap.length === 0" class="text-sm text-[#5A554E]">
-            Belum ada pesanan berstatus READY.
-          </div>
-          <div v-else class="divide-y divide-[#E5DEC9]">
-            <div
-              v-for="item in summary.factory_recap"
-              :key="item.product_id"
-              class="py-3 flex justify-between text-sm"
+        <!-- Filter Tanggal Rekap + Tombol Salin WA -->
+        <div class="bg-white border border-[#E5DEC9] rounded-2xl p-5 shadow-[0_2px_10px_rgba(0,0,0,0.04)] flex flex-wrap items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              @click="setSummaryDate(getTomorrowDateStr())"
+              :class="[
+                'px-3.5 py-2 rounded-xl border text-xs font-bold',
+                summaryDate === getTomorrowDateStr() ? 'bg-[#141414] text-white border-[#141414]' : 'bg-[#FAF8F5] border-[#E5DEC9]'
+              ]"
             >
-              <span class="font-medium">{{ item.product_name }}</span>
-              <span class="font-bold tabular-nums">{{ item.total_qty }} pouch</span>
+              Besok (H+1)
+            </button>
+            <button
+              type="button"
+              @click="setSummaryDate(getTodayDateStr())"
+              :class="[
+                'px-3.5 py-2 rounded-xl border text-xs font-bold',
+                summaryDate === getTodayDateStr() ? 'bg-[#141414] text-white border-[#141414]' : 'bg-[#FAF8F5] border-[#E5DEC9]'
+              ]"
+            >
+              Hari Ini
+            </button>
+            <input
+              type="date"
+              :value="summaryDate === 'all' ? '' : summaryDate"
+              @change="(e) => e.target.value && setSummaryDate(e.target.value)"
+              class="border border-[#E5DEC9] rounded-xl px-3 py-1.5 text-xs font-bold bg-[#FAF8F5]"
+            />
+            <button
+              type="button"
+              @click="setSummaryDate('all')"
+              :class="[
+                'px-3.5 py-2 rounded-xl border text-xs font-bold',
+                summaryDate === 'all' ? 'bg-[#141414] text-white border-[#141414]' : 'bg-[#FAF8F5] border-[#E5DEC9]'
+              ]"
+            >
+              Semua Aktif
+            </button>
+          </div>
+
+          <button
+            type="button"
+            @click="copyRecapToWa"
+            class="inline-flex items-center gap-2 bg-[#141414] text-white rounded-xl px-5 py-2.5 text-xs font-bold uppercase tracking-wider"
+          >
+            <Check v-if="copiedRecap" :size="15" :stroke-width="2" />
+            <Copy v-else :size="15" :stroke-width="2" />
+            <span>{{ copiedRecap ? 'Rekap Tersalin!' : 'Salin Rekap ke WhatsApp' }}</span>
+          </button>
+        </div>
+
+        <!-- 3 Kartu Rekap Kulakan Pabrik -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Kartu A: Pesanan Satuan -->
+          <div class="bg-white border border-[#E5DEC9] rounded-2xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)] flex flex-col">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-[#B8860B]">Kartu A</p>
+            <h2 class="font-display text-xl font-bold mt-0.5 mb-4">Pesanan Satuan (Eceran)</h2>
+            <div v-if="summary.retail_items.length === 0" class="text-xs text-[#5A554E] py-4">
+              Tidak ada pesanan satuan.
+            </div>
+            <div v-else class="divide-y divide-[#E5DEC9] flex-1">
+              <div v-for="r in summary.retail_items" :key="r.variant_name" class="py-2.5 flex justify-between text-xs sm:text-sm">
+                <span>{{ r.variant_name }}</span>
+                <span class="font-bold tabular-nums">{{ r.total_qty }} pouch</span>
+              </div>
+            </div>
+            <div class="pt-3 mt-4 border-t border-[#E5DEC9] flex justify-between text-xs font-bold">
+              <span>Subtotal Satuan</span>
+              <span class="tabular-nums">
+                {{ summary.retail_items.reduce((a, b) => a + b.total_qty, 0) }} pouch
+              </span>
+            </div>
+          </div>
+
+          <!-- Kartu B: Paket PO Kardus -->
+          <div class="bg-white border border-[#E5DEC9] rounded-2xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)] flex flex-col">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-[#B8860B]">Kartu B</p>
+            <h2 class="font-display text-xl font-bold mt-0.5 mb-4">Paket PO Kardus (Partai)</h2>
+            <div v-if="summary.bundle_boxes.length === 0" class="text-xs text-[#5A554E] py-4">
+              Tidak ada pesanan paket kardus.
+            </div>
+            <div v-else class="space-y-3 flex-1">
+              <div
+                v-for="(box, idx) in summary.bundle_boxes"
+                :key="idx"
+                class="bg-[#FAF8F5] border border-[#E5DEC9] rounded-xl p-3 text-xs space-y-1"
+              >
+                <p class="font-bold text-[#141414]">
+                  {{ idx + 1 }}. {{ box.bundle_name }}
+                  <span class="text-[#5A554E] font-normal">({{ box.order_code }} - {{ box.customer_name }})</span>
+                </p>
+                <div v-for="it in box.items" :key="it.variant_name" class="pl-3 text-[#5A554E] tabular-nums">
+                  • {{ it.variant_name }}: {{ it.qty }} pouch
+                </div>
+              </div>
+            </div>
+            <div class="pt-3 mt-4 border-t border-[#E5DEC9] flex justify-between text-xs font-bold">
+              <span>Subtotal Kardus</span>
+              <span class="tabular-nums">{{ summary.total_boxes }} kardus</span>
+            </div>
+          </div>
+
+          <!-- Kartu C: Total Keseluruhan Ambil Pabrik -->
+          <div class="bg-white border-2 border-[#141414] rounded-2xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)] flex flex-col">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-[#B8860B]">Kartu C</p>
+            <h2 class="font-display text-xl font-bold mt-0.5 mb-4">Total Keseluruhan Pabrik</h2>
+            <div v-if="summary.grand_total_by_variant.length === 0" class="text-xs text-[#5A554E] py-4">
+              Belum ada rekap untuk tanggal ini.
+            </div>
+            <div v-else class="divide-y divide-[#E5DEC9] flex-1">
+              <div v-for="g in summary.grand_total_by_variant" :key="g.variant_name" class="py-2.5 flex justify-between text-xs sm:text-sm">
+                <span class="font-medium">{{ g.variant_name }}</span>
+                <span class="font-bold tabular-nums">{{ g.total_qty }} pouch</span>
+              </div>
+            </div>
+            <div class="pt-3 mt-4 border-t-2 border-[#141414] flex justify-between text-sm font-bold">
+              <span>GRAND TOTAL</span>
+              <span class="tabular-nums">{{ summary.total_pouches }} pouch (+ {{ summary.total_boxes }} kardus)</span>
             </div>
           </div>
         </div>
@@ -622,9 +841,35 @@ async function deletePickup(id) {
                 <span v-if="o.pickup_location_name"> ({{ o.pickup_location_name }})</span>
                 <span v-if="o.address && o.address !== 'DELETED'"> — {{ o.address }}</span>
               </p>
+              <p v-if="o.scheduled_date" class="inline-flex items-center gap-1.5 bg-[#FAF8F5] border border-[#E5DEC9] rounded-lg px-2.5 py-1 text-[11px] font-bold text-[#141414]">
+                <Calendar :size="12" :stroke-width="2" class="text-[#B8860B]" />
+                <span>{{ formatDateID(o.scheduled_date) }}</span>
+                <span v-if="o.scheduled_note" class="text-[#5A554E]">· {{ o.scheduled_note }}</span>
+              </p>
             </div>
 
-            <div class="flex flex-wrap gap-2 pt-2">
+            <div class="flex flex-wrap items-center gap-2 pt-2">
+              <!-- Toggle Kesiapan Barang -->
+              <button
+                v-if="o.order_status === 'READY' || o.payment_status === 'UNPAID_CASH'"
+                type="button"
+                @click="toggleOrderReady(o.order_code)"
+                :class="[
+                  'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-bold transition-colors',
+                  isOrderReady(o.order_code)
+                    ? 'bg-emerald-600 text-white border-emerald-700'
+                    : 'bg-amber-50 text-amber-900 border-amber-300'
+                ]"
+              >
+                <span
+                  :class="[
+                    'w-2.5 h-2.5 rounded-full',
+                    isOrderReady(o.order_code) ? 'bg-white' : 'bg-amber-500'
+                  ]"
+                />
+                <span>{{ isOrderReady(o.order_code) ? 'Barang Siap Diambil/Diantar' : 'Belum Siap' }}</span>
+              </button>
+
               <button
                 v-if="o.order_status === 'PENDING_CONFIRMATION'"
                 type="button"
@@ -653,12 +898,20 @@ async function deletePickup(id) {
               <button
                 v-if="o.order_status === 'READY'"
                 type="button"
+                :disabled="!isOrderReady(o.order_code)"
                 @click="completeOrder(o.order_code)"
-                class="border border-[#E5DEC9] rounded-xl px-4 py-2 text-xs font-bold bg-white hover:bg-[#FAF8F5]"
+                :title="!isOrderReady(o.order_code) ? 'Aktifkan status Barang Siap terlebih dahulu' : ''"
+                class="border border-[#E5DEC9] rounded-xl px-4 py-2 text-xs font-bold bg-white hover:bg-[#FAF8F5] disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 Selesaikan & Hapus Data Kontak
               </button>
             </div>
+            <p
+              v-if="o.order_status === 'READY' && !isOrderReady(o.order_code)"
+              class="text-[11px] text-amber-800"
+            >
+              * Aktifkan status <strong>Barang Siap</strong> terlebih dahulu sebelum menyelesaikan pesanan.
+            </p>
           </div>
         </div>
       </div>
@@ -814,18 +1067,77 @@ async function deletePickup(id) {
             </label>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
             <div>
               <label class="block text-xs font-bold uppercase mb-1">Nomor WA Admin</label>
               <input v-model="settingsForm.admin_wa" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
             </div>
             <div>
-              <label class="block text-xs font-bold uppercase mb-1">Jadwal Open PO</label>
+              <label class="block text-xs font-bold uppercase mb-1">Jam Cut-Off Harian (0–23)</label>
+              <input v-model.number="settingsForm.cutoff_hour" type="number" min="0" max="23" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Teks Pengumuman PO</label>
               <input v-model="settingsForm.po_schedule_text" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
             </div>
             <div>
-              <label class="block text-xs font-bold uppercase mb-1">Jadwal Ready Pickup</label>
+              <label class="block text-xs font-bold uppercase mb-1">Jam Layanan Pickup/Antar</label>
               <input v-model="settingsForm.pickup_schedule_text" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+            </div>
+          </div>
+
+          <!-- Jadwal Buka/Tutup Otomatis Harian & Sesi Jam -->
+          <div class="border-t border-[#E5DEC9] pt-5 space-y-4 text-sm">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 class="font-display text-lg font-bold">Jadwal Buka/Tutup Otomatis Harian</h3>
+                <p class="text-xs text-[#5A554E]">PO otomatis tutup di luar jam operasional WIB.</p>
+              </div>
+              <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-bold">
+                <input v-model="settingsForm.auto_schedule_enabled" type="checkbox" class="w-4 h-4 accent-[#1E1B18]" />
+                <span>Aktifkan Jadwal Otomatis</span>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 max-w-md">
+              <div>
+                <label class="block text-xs font-bold uppercase mb-1">Jam Buka PO (WIB)</label>
+                <input v-model="settingsForm.po_open_time" type="time" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase mb-1">Jam Tutup Otomatis (WIB)</label>
+                <input v-model="settingsForm.po_close_time" type="time" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+              </div>
+            </div>
+
+            <div class="space-y-2 pt-2">
+              <label class="block text-xs font-bold uppercase">Pilihan Sesi Jam (Pickup & Delivery)</label>
+              <div class="flex flex-wrap gap-2">
+                <span
+                  v-for="(slot, idx) in settingsForm.time_slots"
+                  :key="idx"
+                  class="inline-flex items-center gap-2 bg-[#FAF8F5] border border-[#E5DEC9] rounded-xl px-3 py-1.5 text-xs font-bold"
+                >
+                  <span>{{ slot }}</span>
+                  <button type="button" @click="removeTimeSlot(idx)" class="text-red-700 hover:text-red-900">×</button>
+                </span>
+              </div>
+              <div class="flex gap-2 max-w-md pt-1">
+                <input
+                  v-model="newTimeSlot"
+                  type="text"
+                  placeholder="Misal: Sore (15.00–18.00)"
+                  @keydown.enter.prevent="addTimeSlot"
+                  class="flex-1 border border-[#E5DEC9] rounded-xl px-3 py-2 text-xs bg-[#FAF8F5]"
+                />
+                <button
+                  type="button"
+                  @click="addTimeSlot"
+                  class="bg-[#141414] text-white rounded-xl px-4 py-2 text-xs font-bold"
+                >
+                  + Tambah Sesi
+                </button>
+              </div>
             </div>
           </div>
 

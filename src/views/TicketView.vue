@@ -2,9 +2,10 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRoute } from 'vue-router';
 import QrcodeVue from 'qrcode.vue';
-import { MessageCircle, RefreshCw, XCircle, Download, Copy, Check, Clock } from 'lucide-vue-next';
+import { MessageCircle, RefreshCw, XCircle, Download, Copy, Check, Clock, Calendar } from 'lucide-vue-next';
 import { formatIDR } from '../stores/cart.js';
 import { BRAND_NAME } from '../stores/settings.js';
+import { formatDateID } from '../utils/schedule.js';
 
 const route = useRoute();
 const ticket = ref(null);
@@ -282,6 +283,21 @@ const adminWaLink = computed(() => {
         <div v-if="ticket.pickup_location_name" class="flex justify-between gap-4">
           <span class="text-[#5A554E] font-bold uppercase">Lokasi Pickup</span>
           <span class="font-bold text-right">{{ ticket.pickup_location_name }}</span>
+        </div>
+      </div>
+
+      <!-- Sorotan Jadwal Ambil / Antar -->
+      <div
+        v-if="ticket.scheduled_date"
+        class="my-4 bg-[#FAF8F5] border-2 border-[#141414] rounded-xl p-3.5 flex items-start gap-2.5"
+      >
+        <Calendar :size="16" :stroke-width="2" class="text-[#B8860B] shrink-0 mt-0.5" />
+        <div class="text-xs">
+          <p class="font-bold uppercase tracking-wider text-[#5A554E]">
+            Jadwal {{ ticket.delivery_method === 'PICKUP' ? 'Pengambilan' : 'Pengantaran' }}
+          </p>
+          <p class="font-bold text-sm text-[#141414] mt-0.5">{{ formatDateID(ticket.scheduled_date) }}</p>
+          <p v-if="ticket.scheduled_note" class="text-[#5A554E] mt-0.5">Sesi: {{ ticket.scheduled_note }}</p>
         </div>
       </div>
 

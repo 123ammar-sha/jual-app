@@ -39,6 +39,8 @@ CREATE TABLE IF NOT EXISTS orders (
     address TEXT,
     delivery_lat DOUBLE PRECISION,
     delivery_lng DOUBLE PRECISION,
+    scheduled_date DATE NOT NULL DEFAULT (CURRENT_DATE + INTERVAL '1 day'),
+    scheduled_note VARCHAR(100),
     shipping_cost INTEGER NOT NULL DEFAULT 0,
     total_amount INTEGER NOT NULL CHECK (total_amount >= 0),
     payment_method VARCHAR(20) NOT NULL DEFAULT 'MIDTRANS' CHECK (payment_method IN ('MIDTRANS', 'CASH')),
@@ -63,6 +65,8 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_qr_url TEXT;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_va_number VARCHAR(50);
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_bank VARCHAR(30);
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_expires_at TIMESTAMPTZ;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS scheduled_date DATE NOT NULL DEFAULT (CURRENT_DATE + INTERVAL '1 day');
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS scheduled_note VARCHAR(100);
 
 -- 4. Tabel Detail Item Pesanan (Memecah Satuan maupun Isi Paket Kardus per Varian)
 CREATE TABLE IF NOT EXISTS order_items (
@@ -123,9 +127,10 @@ CREATE TABLE IF NOT EXISTS store_settings (
     id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
     admin_wa VARCHAR(20) NOT NULL DEFAULT '6281234567890',
     is_po_open BOOLEAN NOT NULL DEFAULT TRUE,
-    po_schedule_text VARCHAR(150) NOT NULL DEFAULT 'Senin–Rabu, 08.00–20.00 WIB',
-    pickup_schedule_text VARCHAR(150) NOT NULL DEFAULT 'Jumat, 13.00–17.00 WIB',
-    marquee_text TEXT NOT NULL DEFAULT 'BRONIS KERING RENYAH • OPEN PO SETIAP SENIN–RABU',
+    cutoff_hour INTEGER NOT NULL DEFAULT 20,
+    po_schedule_text VARCHAR(150) NOT NULL DEFAULT 'OPEN PO SETIAP HARI • Pesan Hari Ini, Siap Diambil / Diantar Besok (H+1)',
+    pickup_schedule_text VARCHAR(150) NOT NULL DEFAULT 'Setiap Hari, 09.00–20.00 WIB',
+    marquee_text TEXT NOT NULL DEFAULT 'OPEN PO SETIAP HARI • PESAN HARI INI, READY BESOK (H+1)',
     origin_lat DOUBLE PRECISION DEFAULT -7.5666,
     origin_lng DOUBLE PRECISION DEFAULT 110.8167,
     base_delivery_fee INTEGER NOT NULL DEFAULT 3000,
@@ -144,6 +149,11 @@ ALTER TABLE store_settings ADD COLUMN IF NOT EXISTS free_radius_km DOUBLE PRECIS
 ALTER TABLE store_settings ADD COLUMN IF NOT EXISTS price_per_km INTEGER NOT NULL DEFAULT 2000;
 ALTER TABLE store_settings ADD COLUMN IF NOT EXISTS max_delivery_km DOUBLE PRECISION NOT NULL DEFAULT 15.0;
 ALTER TABLE store_settings ADD COLUMN IF NOT EXISTS free_shipping_bundle BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE store_settings ADD COLUMN IF NOT EXISTS cutoff_hour INTEGER NOT NULL DEFAULT 20;
+ALTER TABLE store_settings ADD COLUMN IF NOT EXISTS time_slots JSONB NOT NULL DEFAULT '["Pagi (09.00–12.00)", "Siang (13.00–17.00)", "Malam (18.00–20.00)"]'::jsonb;
+ALTER TABLE store_settings ADD COLUMN IF NOT EXISTS auto_schedule_enabled BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE store_settings ADD COLUMN IF NOT EXISTS po_open_time VARCHAR(5) NOT NULL DEFAULT '08:00';
+ALTER TABLE store_settings ADD COLUMN IF NOT EXISTS po_close_time VARCHAR(5) NOT NULL DEFAULT '20:00';
 
 INSERT INTO store_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 

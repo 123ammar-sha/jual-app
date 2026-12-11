@@ -23,6 +23,42 @@ function generateOrderCode() {
   return `NB-${datePart}-${randPart}`;
 }
 
+function getMinScheduledDateWIB(cutoffHour = 20) {
+  const now = new Date();
+  const wibHour = Number(
+    new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jakarta', hour: '2-digit', hour12: false }).format(now)
+  );
+  const wibDateStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(now);
+  const [y, m, d] = wibDateStr.split('-').map(Number);
+  const offsetDays = wibHour >= Number(cutoffHour) ? 2 : 1;
+  const target = new Date(Date.UTC(y, m - 1, d + offsetDays));
+  return target.toISOString().slice(0, 10);
+}
+
+function isPoCurrentlyOpen(settings) {
+  if (!settings) return { open: true };
+  if (!settings.is_po_open) {
+    return { open: false, message: 'PO sedang tutup sementara. Nantikan batch berikutnya.' };
+  }
+  if (settings.auto_schedule_enabled) {
+    const nowHHmm = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Jakarta',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    }).format(new Date());
+    const openTime = settings.po_open_time || '08:00';
+    const closeTime = settings.po_close_time || '20:00';
+    if (nowHHmm < openTime || nowHHmm >= closeTime) {
+      return {
+        open: false,
+        message: `PO sedang tutup otomatis. Buka kembali pukul ${openTime} WIB (operasional ${openTime}–${closeTime} WIB).`
+      };
+    }
+  }
+  return { open: true };
+}
+
 // GET /api/catalog (Produk, Paket, Settings, & Lokasi Pickup)
 router.get('/catalog', async (_req, res) => {
   try {
@@ -61,6 +97,8 @@ router.post('/orders', async (req, res) => {
       address,
       delivery_lat,
       delivery_lng,
+      scheduled_date,
+      scheduled_note,
       payment_method,
       payment_channel = 'QRIS',
       payment_bank = 'bri',
@@ -70,8 +108,16 @@ router.post('/orders', async (req, res) => {
 
     const settingsRes = await query('SELECT * FROM store_settings WHERE id = 1');
     const settings = settingsRes.rows[0];
-    if (settings && !settings.is_po_open) {
-      return res.status(400).json({ error: 'PO sedang tutup sementara. Nantikan batch berikutnya.' });
+    const poCheck = isPoCurrentlyOpen(settings);
+    if (!poCheck.open) {
+      return res.status(400).json({ error: poCheck.message });
+    }
+
+    const minDate = getMinScheduledDateWIB(settings?.cutoff_hour ?? 20);
+    if (!scheduled_date || scheduled_date < minDate) {
+      return res.status(400).json({
+        error: `Tanggal ambil/antar minimal ${minDate} (mengikuti batas jam pemesanan harian)`
+      });
     }
 
     if (!customer_name || !customer_wa) {
@@ -223,9 +269,10 @@ router.post('/orders', async (req, res) => {
         `INSERT INTO orders (
           order_code, customer_name, customer_wa, delivery_method,
           pickup_location_name, address, delivery_lat, delivery_lng,
+          scheduled_date, scheduled_note,
           shipping_cost, delivery_fee, total_amount, payment_method,
           payment_status, order_status
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
         RETURNING id, order_code, total_amount, payment_method, payment_status, order_status`,
         [
           orderCode,
@@ -236,6 +283,8 @@ router.post('/orders', async (req, res) => {
           storedAddress,
           delivery_method === 'DELIVERY' && delivery_lat != null ? Number(delivery_lat) : null,
           delivery_method === 'DELIVERY' && delivery_lng != null ? Number(delivery_lng) : null,
+          scheduled_date,
+          scheduled_note ? scheduled_note.trim() : null,
           shippingCost,
           shippingCost,
           totalAmount,
@@ -426,7 +475,8 @@ router.get('/tickets/:orderCode', async (req, res) => {
   try {
     const { orderCode } = req.params;
     const orderRes = await query(
-      `SELECT id, order_code, customer_name, delivery_method, pickup_location_name, shipping_cost,
+      `SELECT id, order_code, customer_name, delivery_method, pickup_location_name,
+              scheduled_date, scheduled_note, shipping_cost,
               total_amount, payment_method, payment_channel, payment_qr_url, payment_va_number,
               payment_bank, payment_expires_at, payment_status, order_status, created_at
        FROM orders WHERE order_code = $1`,

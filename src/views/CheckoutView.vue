@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
-import { MapPin, Truck, QrCode, Building2, Banknote } from 'lucide-vue-next';
+import { MapPin, Truck, QrCode, Building2, Banknote, Calendar } from 'lucide-vue-next';
 import MapPicker from '../components/MapPicker.vue';
 import {
   cartState,
@@ -11,8 +11,9 @@ import {
   clearCart,
   formatIDR
 } from '../stores/cart.js';
-import { storeConfig, fetchStoreConfig } from '../stores/settings.js';
+import { storeConfig, fetchStoreConfig, poStatus } from '../stores/settings.js';
 import { calculateDeliveryFee } from '../utils/shipping.js';
+import { getMinScheduledDate, formatDateID } from '../utils/schedule.js';
 
 const router = useRouter();
 
@@ -23,6 +24,10 @@ const selectedPickupLocation = ref('');
 const address = ref('');
 const deliveryCoords = ref({ lat: -7.5666, lng: 110.8167 });
 
+const minScheduledDate = computed(() => getMinScheduledDate(storeConfig.settings.cutoff_hour));
+const scheduledDate = ref(getMinScheduledDate(20));
+const scheduledNote = ref('Siang (13.00–17.00)');
+
 // Pilihan metode bayar: 'QRIS' | 'VA' | 'CASH'
 const paymentOption = ref('QRIS');
 const selectedBank = ref('bri');
@@ -32,6 +37,10 @@ const errorMsg = ref('');
 
 onMounted(async () => {
   await fetchStoreConfig();
+  scheduledDate.value = minScheduledDate.value;
+  if (Array.isArray(storeConfig.settings.time_slots) && storeConfig.settings.time_slots.length > 0) {
+    scheduledNote.value = storeConfig.settings.time_slots[0];
+  }
   deliveryCoords.value = {
     lat: Number(storeConfig.settings.origin_lat ?? -7.5666),
     lng: Number(storeConfig.settings.origin_lng ?? 110.8167)
@@ -88,6 +97,8 @@ async function submitOrder() {
       address: deliveryMethod.value === 'DELIVERY' ? address.value.trim() : null,
       delivery_lat: deliveryMethod.value === 'DELIVERY' ? deliveryCoords.value.lat : null,
       delivery_lng: deliveryMethod.value === 'DELIVERY' ? deliveryCoords.value.lng : null,
+      scheduled_date: scheduledDate.value,
+      scheduled_note: scheduledNote.value.trim() || null,
       payment_method: isCash ? 'CASH' : 'MIDTRANS',
       payment_channel: isCash ? 'CASH' : paymentOption.value,
       payment_bank: paymentOption.value === 'VA' ? selectedBank.value : null,
@@ -253,6 +264,61 @@ async function submitOrder() {
         </div>
       </div>
 
+      <!-- Jadwal Ambil / Antar (Berlaku untuk Pickup maupun Delivery) -->
+      <div class="bg-[#FAF8F5] border border-[#E5DEC9] rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex items-center gap-2">
+          <Calendar :size="16" :stroke-width="2" class="text-[#B8860B]" />
+          <span class="text-xs font-bold uppercase tracking-wider text-[#141414]">
+            Jadwal {{ deliveryMethod === 'PICKUP' ? 'Pengambilan (Pickup)' : 'Pengantaran (Delivery)' }}
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-[#5A554E] mb-1.5">
+              Pilih Tanggal
+            </label>
+            <input
+              v-model="scheduledDate"
+              type="date"
+              :min="minScheduledDate"
+              required
+              class="w-full bg-white rounded-xl border border-[#E5DEC9] px-3 py-2.5 text-sm font-medium focus:outline-none focus:border-[#141414]"
+            />
+            <p class="text-[11px] text-[#5A554E] mt-1">{{ formatDateID(scheduledDate) }}</p>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-[#5A554E] mb-1.5">
+              Jam / Sesi
+            </label>
+            <input
+              v-model="scheduledNote"
+              type="text"
+              placeholder="Contoh: Siang (13.00–17.00)"
+              class="w-full bg-white rounded-xl border border-[#E5DEC9] px-3 py-2.5 text-sm focus:outline-none focus:border-[#141414]"
+            />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button
+            v-for="s in (storeConfig.settings.time_slots || [])"
+            :key="s"
+            type="button"
+            @click="scheduledNote = s"
+            :class="[
+              'px-3 py-1.5 rounded-xl border text-[11px] font-bold transition-colors',
+              scheduledNote === s
+                ? 'bg-[#141414] text-white border-[#141414]'
+                : 'bg-white text-[#5A554E] border-[#E5DEC9]'
+            ]"
+          >
+            {{ s }}
+          </button>
+        </div>
+      </div>
+
       <!-- Metode Pembayaran (Custom UI: QRIS / VA / Cash) -->
       <div class="space-y-3">
         <label class="block text-xs font-bold uppercase tracking-wider text-[#5A554E]">
@@ -364,9 +430,13 @@ async function submitOrder() {
         {{ errorMsg }}
       </p>
 
+      <p v-if="!poStatus.isOpen" class="text-xs font-bold text-red-700 border border-red-700 rounded-xl px-3 py-2">
+        {{ poStatus.badgeText }}
+      </p>
+
       <button
         type="submit"
-        :disabled="submitting || (deliveryMethod === 'DELIVERY' && deliveryCalc.isOutOfRange)"
+        :disabled="submitting || !poStatus.isOpen || (deliveryMethod === 'DELIVERY' && deliveryCalc.isOutOfRange)"
         class="w-full bg-[#141414] text-white rounded-xl py-4 text-xs font-bold uppercase tracking-wider shadow-sm disabled:opacity-50"
       >
         {{

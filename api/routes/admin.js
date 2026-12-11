@@ -99,30 +99,89 @@ router.post('/upload', upload.single('image'), async (req, res) => {
   }
 });
 
-// GET /api/admin/summary
-router.get('/summary', async (_req, res) => {
+function getTomorrowWIB() {
+  const now = new Date();
+  const wibDateStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(now);
+  const [y, m, d] = wibDateStr.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+}
+
+// GET /api/admin/summary?date=YYYY-MM-DD (default H+1, atau date=all)
+router.get('/summary', async (req, res) => {
   try {
-    const [revenueRes, recapRes] = await Promise.all([
-      query(`
-        SELECT
-          COALESCE(SUM(CASE WHEN payment_method = 'MIDTRANS' AND payment_status = 'PAID' THEN total_amount ELSE 0 END), 0)::int AS online_revenue,
-          COALESCE(SUM(CASE WHEN payment_method = 'CASH' AND payment_status = 'PAID' THEN total_amount ELSE 0 END), 0)::int AS cash_revenue
-        FROM orders
-      `),
-      query(`
-        SELECT oi.product_id, oi.product_name, SUM(oi.quantity)::int AS total_qty
-        FROM order_items oi
-        JOIN orders o ON o.id = oi.order_id
-        WHERE o.order_status = 'READY'
-        GROUP BY oi.product_id, oi.product_name
-        ORDER BY total_qty DESC
-      `)
-    ]);
+    const rawDate = (req.query.date || '').toString().trim();
+    const selectedDate = rawDate || getTomorrowWIB();
+    const isAll = selectedDate === 'all';
+
+    const revenueRes = await query(`
+      SELECT
+        COALESCE(SUM(CASE WHEN payment_method = 'MIDTRANS' AND payment_status = 'PAID' THEN total_amount ELSE 0 END), 0)::int AS online_revenue,
+        COALESCE(SUM(CASE WHEN payment_method = 'CASH' AND payment_status = 'PAID' THEN total_amount ELSE 0 END), 0)::int AS cash_revenue
+      FROM orders
+    `);
+
+    const dateClause = isAll ? '' : 'AND o.scheduled_date = $1';
+    const params = isAll ? [] : [selectedDate];
+
+    const itemsRes = await query(
+      `SELECT o.order_code, o.customer_name, oi.product_name, oi.bundle_label, oi.quantity
+       FROM order_items oi
+       JOIN orders o ON o.id = oi.order_id
+       WHERE (o.order_status = 'READY' OR (o.order_status = 'PENDING_CONFIRMATION' AND o.payment_status = 'UNPAID_CASH'))
+         ${dateClause}
+       ORDER BY o.created_at ASC, oi.product_name ASC`,
+      params
+    );
+
+    const retailMap = new Map();
+    const bundleMap = new Map();
+    const grandMap = new Map();
+    let totalPouches = 0;
+
+    for (const row of itemsRes.rows) {
+      const qty = Number(row.quantity);
+      totalPouches += qty;
+      grandMap.set(row.product_name, (grandMap.get(row.product_name) || 0) + qty);
+
+      if (!row.bundle_label) {
+        retailMap.set(row.product_name, (retailMap.get(row.product_name) || 0) + qty);
+      } else {
+        const key = `${row.order_code}::${row.bundle_label}`;
+        if (!bundleMap.has(key)) {
+          bundleMap.set(key, {
+            order_code: row.order_code,
+            customer_name: row.customer_name,
+            bundle_name: row.bundle_label,
+            box_count: 1,
+            items: []
+          });
+        }
+        const entry = bundleMap.get(key);
+        const existingVar = entry.items.find((i) => i.variant_name === row.product_name);
+        if (existingVar) existingVar.qty += qty;
+        else entry.items.push({ variant_name: row.product_name, qty });
+      }
+    }
+
+    const retail_items = [...retailMap.entries()]
+      .map(([variant_name, total_qty]) => ({ variant_name, total_qty }))
+      .sort((a, b) => b.total_qty - a.total_qty);
+
+    const bundle_boxes = [...bundleMap.values()];
+
+    const grand_total_by_variant = [...grandMap.entries()]
+      .map(([variant_name, total_qty]) => ({ variant_name, total_qty }))
+      .sort((a, b) => b.total_qty - a.total_qty);
 
     res.json({
+      selected_date: selectedDate,
       online_revenue: revenueRes.rows[0].online_revenue,
       cash_revenue: revenueRes.rows[0].cash_revenue,
-      factory_recap: recapRes.rows
+      retail_items,
+      bundle_boxes,
+      grand_total_by_variant,
+      total_pouches: totalPouches,
+      total_boxes: bundle_boxes.length
     });
   } catch (err) {
     console.error('GET /api/admin/summary error:', err);
@@ -136,6 +195,7 @@ router.get('/orders', async (_req, res) => {
     const ordersRes = await query(
       `SELECT id, order_code, customer_name, customer_wa, delivery_method,
               pickup_location_name, address, delivery_lat, delivery_lng,
+              scheduled_date, scheduled_note,
               shipping_cost, total_amount, payment_method, payment_status,
               order_status, wa_sent, purged_at, created_at
        FROM orders
@@ -387,6 +447,11 @@ router.put('/settings', async (req, res) => {
     const {
       admin_wa,
       is_po_open,
+      auto_schedule_enabled,
+      po_open_time,
+      po_close_time,
+      time_slots,
+      cutoff_hour,
       po_schedule_text,
       pickup_schedule_text,
       marquee_text,
@@ -400,14 +465,21 @@ router.put('/settings', async (req, res) => {
     } = req.body;
     const result = await query(
       `UPDATE store_settings
-       SET admin_wa = $1, is_po_open = $2, po_schedule_text = $3, pickup_schedule_text = $4,
-           marquee_text = $5, origin_lat = $6, origin_lng = $7, base_delivery_fee = $8,
-           free_radius_km = $9, price_per_km = $10, max_delivery_km = $11,
-           free_shipping_bundle = $12, updated_at = NOW()
+       SET admin_wa = $1, is_po_open = $2, auto_schedule_enabled = $3, po_open_time = $4,
+           po_close_time = $5, time_slots = $6::jsonb, cutoff_hour = $7,
+           po_schedule_text = $8, pickup_schedule_text = $9, marquee_text = $10,
+           origin_lat = $11, origin_lng = $12, base_delivery_fee = $13,
+           free_radius_km = $14, price_per_km = $15, max_delivery_km = $16,
+           free_shipping_bundle = $17, updated_at = NOW()
        WHERE id = 1 RETURNING *`,
       [
         admin_wa,
         Boolean(is_po_open),
+        Boolean(auto_schedule_enabled ?? true),
+        po_open_time || '08:00',
+        po_close_time || '20:00',
+        JSON.stringify(Array.isArray(time_slots) ? time_slots : ['Pagi (09.00–12.00)', 'Siang (13.00–17.00)', 'Malam (18.00–20.00)']),
+        Number(cutoff_hour ?? 20),
         po_schedule_text,
         pickup_schedule_text,
         marquee_text || '',
