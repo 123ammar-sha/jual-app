@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import publicRoutes from './routes/public.js';
 import webhookRoutes from './routes/webhook.js';
 import adminRoutes from './routes/admin.js';
+import { BRAND_NAME } from '../src/stores/settings.js';
 
 dotenv.config();
 
@@ -18,13 +19,13 @@ app.use('/api', webhookRoutes);
 app.use('/api/admin', adminRoutes);
 
 app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', brand: 'NAMABRAY' });
+  res.json({ status: 'ok', brand: `${BRAND_NAME}` });
 });
 
 if (!process.env.VERCEL) {
   const PORT = process.env.PORT || 3000;
   app.listen(PORT, () => {
-    console.log(`NAMABRAY API listening on http://localhost:${PORT}`);
+    console.log(`${BRAND_NAME} API listening on http://localhost:${PORT}`);
   });
 }
 

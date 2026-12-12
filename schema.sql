@@ -116,7 +116,7 @@ CREATE TABLE IF NOT EXISTS admin_users (
 INSERT INTO admin_users (username, password_hash, full_name, role)
 VALUES (
     'admin',
-    '$2a$10$z8L6i3QinA41JLETn1oeK.R0HqBaDjJTA6.VVTDG3g0JZlF1T2Pd2',
+    '$2b$10$IF.Gfxdtm65ydufrPEYDR.gG5VVjcOst30TyeaDNKGGw88QRrg5ya',
     'Administrator',
     'ADMIN'
 )

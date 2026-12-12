@@ -4,10 +4,16 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 const { Pool } = pg;
+const isLocal = process.env.DATABASE_URL?.includes('localhost') || process.env.DATABASE_URL?.includes('127.0.0.1');
 
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL
+  connectionString: process.env.DATABASE_URL,
+  ssl: isLocal ? false : { rejectUnauthorized: false }
 });
+
+// const pool = new Pool({
+//   connectionString: process.env.DATABASE_URL
+// });
 
 export async function query(text, params) {
   return pool.query(text, params);
