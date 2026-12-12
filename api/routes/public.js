@@ -67,7 +67,7 @@ router.get('/catalog', async (_req, res) => {
         'SELECT id, name, description, weight_info, price, image_url, story_image_url, story_text, is_featured_story, is_active FROM products WHERE is_active = TRUE ORDER BY created_at ASC'
       ),
       query(
-        'SELECT id, name, description, required_qty, bundle_price FROM bundles WHERE is_active = TRUE ORDER BY created_at ASC'
+        'SELECT id, name, description, required_qty, bundle_price, allowed_product_ids FROM bundles WHERE is_active = TRUE ORDER BY created_at ASC'
       ),
       query('SELECT * FROM store_settings WHERE id = 1'),
       query(
@@ -170,7 +170,7 @@ router.post('/orders', async (req, res) => {
       if (bundles.length > 0) {
         const bundleIds = [...new Set(bundles.map((b) => b.bundle_id))];
         const bundleRes = await client.query(
-          'SELECT id, name, required_qty, bundle_price, is_active FROM bundles WHERE id = ANY($1::uuid[])',
+          'SELECT id, name, required_qty, bundle_price, allowed_product_ids, is_active FROM bundles WHERE id = ANY($1::uuid[])',
           [bundleIds]
         );
         const bundleMap = new Map(bundleRes.rows.map((b) => [b.id, b]));
@@ -197,6 +197,11 @@ router.post('/orders', async (req, res) => {
               message: `Paket ${bundleDef.name} harus berisi tepat ${bundleDef.required_qty} pouch`
             };
           }
+
+          const allowedIds = Array.isArray(bundleDef.allowed_product_ids)
+            ? bundleDef.allowed_product_ids.map(String)
+            : [];
+
           subtotal += bundleDef.bundle_price;
           totalPouchQty += choiceSum;
 
@@ -207,6 +212,12 @@ router.post('/orders', async (req, res) => {
             const prod = choiceProdMap.get(c.product_id);
             if (!prod || !prod.is_active) {
               throw { status: 400, message: 'Varian dalam paket tidak tersedia untuk PO' };
+            }
+            if (allowedIds.length > 0 && !allowedIds.includes(String(prod.id))) {
+              throw {
+                status: 400,
+                message: `Varian ${prod.name} tidak termasuk dalam pilihan ${bundleDef.name}`
+              };
             }
             orderItemRows.push({
               product_id: prod.id,

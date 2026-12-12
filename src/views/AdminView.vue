@@ -66,6 +66,7 @@ const bundleForm = ref({
   description: '',
   required_qty: 20,
   bundle_price: 450000,
+  allowed_product_ids: [],
   is_active: true
 });
 
@@ -416,6 +417,17 @@ async function deleteProduct(id) {
 }
 
 // Bundle Modal & CRUD
+function toggleBundleAllowedProduct(productId) {
+  const targetId = String(productId);
+  const list = Array.isArray(bundleForm.value.allowed_product_ids)
+    ? bundleForm.value.allowed_product_ids.map(String)
+    : [];
+  const idx = list.indexOf(targetId);
+  if (idx === -1) list.push(targetId);
+  else list.splice(idx, 1);
+  bundleForm.value.allowed_product_ids = list;
+}
+
 function openNewBundleModal() {
   bundleForm.value = {
     id: null,
@@ -423,13 +435,19 @@ function openNewBundleModal() {
     description: '',
     required_qty: 20,
     bundle_price: 450000,
+    allowed_product_ids: [],
     is_active: true
   };
   showBundleModal.value = true;
 }
 
 function openEditBundleModal(b) {
-  bundleForm.value = { ...b };
+  bundleForm.value = {
+    ...b,
+    allowed_product_ids: Array.isArray(b.allowed_product_ids)
+      ? b.allowed_product_ids.map(String)
+      : []
+  };
   showBundleModal.value = true;
 }
 
@@ -1022,6 +1040,19 @@ async function deletePickup(id) {
                   <p class="text-xs text-[#7D5236] tabular-nums">
                     Kapasitas {{ b.required_qty }} pouch · {{ formatIDR(b.bundle_price) }}
                   </p>
+                  <p class="text-[11px] text-[#7D5236] mt-0.5">
+                    Varian berlaku:
+                    <span class="font-bold text-[#59321A]">
+                      {{
+                        !b.allowed_product_ids || b.allowed_product_ids.length === 0
+                          ? 'Semua Varian'
+                          : products
+                              .filter((p) => b.allowed_product_ids.map(String).includes(String(p.id)))
+                              .map((p) => `${p.name} (${p.weight_info})`)
+                              .join(', ') || 'Semua Varian'
+                      }}
+                    </span>
+                  </p>
                 </div>
                 <div class="flex items-center gap-2">
                   <button
@@ -1349,7 +1380,7 @@ async function deletePickup(id) {
     <Teleport to="body">
       <div v-if="showBundleModal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div class="fixed inset-0 bg-black/45 backdrop-blur-[2px]" @click="showBundleModal = false" />
-        <div class="relative z-10 w-full max-w-lg bg-white border border-[#E5DEC9] rounded-2xl shadow-sm overflow-hidden">
+        <div class="relative z-10 w-full max-w-lg bg-white border border-[#E5DEC9] rounded-2xl shadow-sm overflow-hidden max-h-[90vh] flex flex-col">
           <div class="px-5 py-4 border-b border-[#E5DEC9] bg-[#FDF8F2] flex items-center justify-between">
             <h3 class="font-display text-xl font-bold">
               {{ bundleForm.id ? 'Edit Paket Kardus' : 'Tambah Paket Kardus' }}
@@ -1358,7 +1389,7 @@ async function deletePickup(id) {
               <X :size="16" :stroke-width="2" />
             </button>
           </div>
-          <form @submit.prevent="saveBundle" class="p-5 space-y-4 text-sm">
+          <form @submit.prevent="saveBundle" class="p-5 space-y-4 text-sm overflow-y-auto">
             <div>
               <label class="block text-xs font-bold uppercase mb-1">Nama Paket</label>
               <input v-model="bundleForm.name" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
@@ -1377,6 +1408,49 @@ async function deletePickup(id) {
                 <input v-model.number="bundleForm.bundle_price" type="number" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
               </div>
             </div>
+
+            <!-- Pilihan Varian Produk yang Berlaku untuk Paket Ini -->
+            <div class="border-t border-[#E5DEC9] pt-4 space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="block text-xs font-bold uppercase">Produk yang Berlaku di Paket Ini</label>
+                <button
+                  v-if="bundleForm.allowed_product_ids.length > 0"
+                  type="button"
+                  @click="bundleForm.allowed_product_ids = []"
+                  class="text-[11px] font-bold text-[#B86B35] underline"
+                >
+                  Reset (Semua Produk)
+                </button>
+              </div>
+              <p class="text-[11px] text-[#7D5236]">
+                Centang varian dengan ukuran/gramasi yang sesuai kardus ini. Kosongkan jika berlaku untuk semua produk.
+              </p>
+
+              <div v-if="products.length === 0" class="text-xs text-[#7D5236] py-2">
+                Belum ada daftar produk.
+              </div>
+              <div v-else class="max-h-44 overflow-y-auto divide-y divide-[#E5DEC9] border border-[#E5DEC9] rounded-xl bg-[#FDF8F2]">
+                <label
+                  v-for="p in products"
+                  :key="p.id"
+                  class="flex items-center justify-between gap-3 px-3 py-2.5 cursor-pointer hover:bg-white text-xs"
+                >
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <input
+                      type="checkbox"
+                      :checked="bundleForm.allowed_product_ids.map(String).includes(String(p.id))"
+                      @change="toggleBundleAllowedProduct(p.id)"
+                      class="w-4 h-4 accent-[#59321A] shrink-0"
+                    />
+                    <span class="font-bold truncate">{{ p.name }}</span>
+                  </div>
+                  <span class="text-[#7D5236] shrink-0 tabular-nums">
+                    {{ p.weight_info }} · {{ formatIDR(p.price) }}
+                  </span>
+                </label>
+              </div>
+            </div>
+
             <button type="submit" class="w-full bg-[#59321A] text-white rounded-xl py-3 text-xs font-bold uppercase tracking-wider">
               Simpan Paket
             </button>

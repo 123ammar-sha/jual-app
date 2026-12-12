@@ -18,6 +18,15 @@ watch(
   }
 );
 
+const eligibleProducts = computed(() => {
+  if (!props.bundle) return [];
+  const allowed = Array.isArray(props.bundle.allowed_product_ids)
+    ? props.bundle.allowed_product_ids.map(String)
+    : [];
+  if (allowed.length === 0) return props.products;
+  return props.products.filter((p) => allowed.includes(String(p.id)));
+});
+
 const totalSelected = computed(() =>
   Object.values(counts.value).reduce((sum, n) => sum + (n || 0), 0)
 );
@@ -36,7 +45,7 @@ function adjust(product, delta) {
 
 function confirmBundle() {
   if (!props.bundle || remaining.value !== 0) return;
-  const choices = props.products
+  const choices = eligibleProducts.value
     .filter((p) => (counts.value[p.id] || 0) > 0)
     .map((p) => ({
       product_id: p.id,
@@ -78,8 +87,11 @@ function confirmBundle() {
 
         <!-- Product List -->
         <div class="overflow-y-auto px-5 divide-y divide-[#E5E0D8]">
+          <div v-if="eligibleProducts.length === 0" class="py-8 text-center text-xs text-[#7D5236]">
+            Belum ada varian produk yang tersedia untuk paket ini.
+          </div>
           <div
-            v-for="p in products"
+            v-for="p in eligibleProducts"
             :key="p.id"
             class="py-3.5 flex items-center justify-between gap-4"
           >

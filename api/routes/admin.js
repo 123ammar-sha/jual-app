@@ -26,12 +26,11 @@ function requireAdmin(req, res, next) {
   }
 }
 
-
 async function deleteOldSupabaseFile(fileUrl) {
   if (!supabase || !fileUrl || typeof fileUrl !== 'string') return;
   const marker = '/storage/v1/object/public/products/';
   const idx = fileUrl.indexOf(marker);
-  if (idx === -1) return; // Abaikan jika bukan file dari bucket products Supabase
+  if (idx === -1) return;
 
   const fileName = decodeURIComponent(fileUrl.slice(idx + marker.length));
   if (fileName) {
@@ -42,8 +41,7 @@ async function deleteOldSupabaseFile(fileUrl) {
   }
 }
 
-
-// POST /api/admin/login (Tabel admin_users + bcryptjs + JWT)
+// POST /api/admin/login
 router.post('/login', async (req, res) => {
   try {
     const { username, password } = req.body;
@@ -79,7 +77,7 @@ router.post('/login', async (req, res) => {
 
 router.use(requireAdmin);
 
-// POST /api/admin/upload (Supabase Storage jika tersedia, fallback ke public/uploads lokal)
+// POST /api/admin/upload
 router.post('/upload', upload.single('image'), async (req, res) => {
   try {
     if (!req.file) {
@@ -105,7 +103,6 @@ router.post('/upload', upload.single('image'), async (req, res) => {
       return res.json({ publicUrl: data.publicUrl });
     }
 
-    // Fallback lokal: simpan ke public/uploads/
     const uploadDir = path.resolve(process.cwd(), 'public', 'uploads');
     await fs.mkdir(uploadDir, { recursive: true });
     await fs.writeFile(path.join(uploadDir, fileName), req.file.buffer);
@@ -123,7 +120,7 @@ function getTomorrowWIB() {
   return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
 }
 
-// GET /api/admin/summary?date=YYYY-MM-DD (default H+1, atau date=all)
+// GET /api/admin/summary
 router.get('/summary', async (req, res) => {
   try {
     const rawDate = (req.query.date || '').toString().trim();
@@ -241,7 +238,7 @@ router.get('/orders', async (_req, res) => {
   }
 });
 
-// PATCH /api/admin/orders/:id/approve-cash (Full PO, tanpa potong stok)
+// PATCH /api/admin/orders/:id/approve-cash
 router.patch('/orders/:id/approve-cash', async (req, res) => {
   try {
     const { id } = req.params;
@@ -299,7 +296,7 @@ router.patch('/orders/:orderCode/complete', async (req, res) => {
   }
 });
 
-// CRUD Products (tanpa stock)
+// CRUD Products
 router.get('/products', async (_req, res) => {
   try {
     const result = await query('SELECT * FROM products ORDER BY created_at ASC');
@@ -356,6 +353,16 @@ router.put('/products/:id', async (req, res) => {
       is_featured_story,
       is_active
     } = req.body;
+
+    const oldRes = await query(
+      'SELECT image_url, story_image_url FROM products WHERE id = $1',
+      [req.params.id]
+    );
+    const oldProduct = oldRes.rows[0];
+
+    const newImageUrl = image_url || null;
+    const newStoryImageUrl = story_image_url || null;
+
     const result = await query(
       `UPDATE products
        SET name = $1, description = $2, weight_info = $3, price = $4, image_url = $5,
@@ -366,14 +373,24 @@ router.put('/products/:id', async (req, res) => {
         description,
         weight_info,
         Number(price),
-        image_url,
-        story_image_url || null,
+        newImageUrl,
+        newStoryImageUrl,
         story_text || null,
         Boolean(is_featured_story),
         Boolean(is_active),
         req.params.id
       ]
     );
+
+    if (oldProduct) {
+      if (oldProduct.image_url && oldProduct.image_url !== newImageUrl) {
+        await deleteOldSupabaseFile(oldProduct.image_url);
+      }
+      if (oldProduct.story_image_url && oldProduct.story_image_url !== newStoryImageUrl) {
+        await deleteOldSupabaseFile(oldProduct.story_image_url);
+      }
+    }
+
     res.json(result.rows[0]);
   } catch (err) {
     res.status(500).json({ error: 'Gagal memperbarui produk' });
@@ -394,7 +411,19 @@ router.patch('/products/:id/toggle', async (req, res) => {
 
 router.delete('/products/:id', async (req, res) => {
   try {
+    const oldRes = await query(
+      'SELECT image_url, story_image_url FROM products WHERE id = $1',
+      [req.params.id]
+    );
+    const oldProduct = oldRes.rows[0];
+
     await query('DELETE FROM products WHERE id = $1', [req.params.id]);
+
+    if (oldProduct) {
+      await deleteOldSupabaseFile(oldProduct.image_url);
+      await deleteOldSupabaseFile(oldProduct.story_image_url);
+    }
+
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: 'Gagal menghapus produk' });
@@ -413,29 +442,64 @@ router.get('/bundles', async (_req, res) => {
 
 router.post('/bundles', async (req, res) => {
   try {
-    const { name, description = '', required_qty, bundle_price, is_active = true } = req.body;
+    const {
+      name,
+      description = '',
+      required_qty,
+      bundle_price,
+      allowed_product_ids = [],
+      is_active = true
+    } = req.body;
+
+    const cleanAllowedIds = Array.isArray(allowed_product_ids)
+      ? allowed_product_ids.map((id) => String(id).trim()).filter(Boolean)
+      : [];
+
     const result = await query(
-      `INSERT INTO bundles (name, description, required_qty, bundle_price, is_active)
-       VALUES ($1,$2,$3,$4,$5) RETURNING *`,
-      [name, description, Number(required_qty), Number(bundle_price), Boolean(is_active)]
+      `INSERT INTO bundles (name, description, required_qty, bundle_price, allowed_product_ids, is_active)
+       VALUES ($1,$2,$3,$4,$5::text[],$6) RETURNING *`,
+      [name, description, Number(required_qty), Number(bundle_price), cleanAllowedIds, Boolean(is_active)]
     );
     res.status(201).json(result.rows[0]);
   } catch (err) {
+    console.error('POST /api/admin/bundles error:', err);
     res.status(500).json({ error: 'Gagal menambah paket' });
   }
 });
 
 router.put('/bundles/:id', async (req, res) => {
   try {
-    const { name, description, required_qty, bundle_price, is_active } = req.body;
+    const {
+      name,
+      description,
+      required_qty,
+      bundle_price,
+      allowed_product_ids = [],
+      is_active
+    } = req.body;
+
+    const cleanAllowedIds = Array.isArray(allowed_product_ids)
+      ? allowed_product_ids.map((id) => String(id).trim()).filter(Boolean)
+      : [];
+
     const result = await query(
       `UPDATE bundles
-       SET name = $1, description = $2, required_qty = $3, bundle_price = $4, is_active = $5
-       WHERE id = $6 RETURNING *`,
-      [name, description, Number(required_qty), Number(bundle_price), Boolean(is_active), req.params.id]
+       SET name = $1, description = $2, required_qty = $3, bundle_price = $4,
+           allowed_product_ids = $5::text[], is_active = $6
+       WHERE id = $7 RETURNING *`,
+      [
+        name,
+        description,
+        Number(required_qty),
+        Number(bundle_price),
+        cleanAllowedIds,
+        Boolean(is_active),
+        req.params.id
+      ]
     );
     res.json(result.rows[0]);
   } catch (err) {
+    console.error('PUT /api/admin/bundles/:id error:', err);
     res.status(500).json({ error: 'Gagal memperbarui paket' });
   }
 });
@@ -588,94 +652,5 @@ router.delete('/pickup-locations/:id', async (req, res) => {
     res.status(500).json({ error: 'Gagal menghapus lokasi pickup' });
   }
 });
-
-
-
-
-router.put('/products/:id', async (req, res) => {
-  try {
-    const {
-      name,
-      description,
-      weight_info,
-      price,
-      image_url,
-      story_image_url,
-      story_text,
-      is_featured_story,
-      is_active
-    } = req.body;
-
-    // 1. Ambil URL gambar lama sebelum di-update
-    const oldRes = await query(
-      'SELECT image_url, story_image_url FROM products WHERE id = $1',
-      [req.params.id]
-    );
-    const oldProduct = oldRes.rows[0];
-
-    const newImageUrl = image_url || null;
-    const newStoryImageUrl = story_image_url || null;
-
-    // 2. Update data di database
-    const result = await query(
-      `UPDATE products
-       SET name = $1, description = $2, weight_info = $3, price = $4, image_url = $5,
-           story_image_url = $6, story_text = $7, is_featured_story = $8, is_active = $9
-       WHERE id = $10 RETURNING *`,
-      [
-        name,
-        description,
-        weight_info,
-        Number(price),
-        newImageUrl,
-        newStoryImageUrl,
-        story_text || null,
-        Boolean(is_featured_story),
-        Boolean(is_active),
-        req.params.id
-      ]
-    );
-
-    // 3. Hapus file lama di Supabase jika URL-nya diganti atau dikosongkan
-    if (oldProduct) {
-      if (oldProduct.image_url && oldProduct.image_url !== newImageUrl) {
-        await deleteOldSupabaseFile(oldProduct.image_url);
-      }
-      if (oldProduct.story_image_url && oldProduct.story_image_url !== newStoryImageUrl) {
-        await deleteOldSupabaseFile(oldProduct.story_image_url);
-      }
-    }
-
-    res.json(result.rows[0]);
-  } catch (err) {
-    res.status(500).json({ error: 'Gagal memperbarui produk' });
-  }
-});
-
-router.delete('/products/:id', async (req, res) => {
-  try {
-    // Ambil URL gambar sebelum baris produk dihapus
-    const oldRes = await query(
-      'SELECT image_url, story_image_url FROM products WHERE id = $1',
-      [req.params.id]
-    );
-    const oldProduct = oldRes.rows[0];
-
-    await query('DELETE FROM products WHERE id = $1', [req.params.id]);
-
-    // Hapus file gambar produk & story dari Supabase Storage
-    if (oldProduct) {
-      await deleteOldSupabaseFile(oldProduct.image_url);
-      await deleteOldSupabaseFile(oldProduct.story_image_url);
-    }
-
-    res.json({ ok: true });
-  } catch (err) {
-    res.status(500).json({ error: 'Gagal menghapus produk' });
-  }
-});
-
-
-
 
 export default router;

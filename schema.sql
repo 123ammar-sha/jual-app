@@ -24,9 +24,12 @@ CREATE TABLE IF NOT EXISTS bundles (
     description TEXT,
     required_qty INTEGER NOT NULL CHECK (required_qty > 0),
     bundle_price INTEGER NOT NULL CHECK (bundle_price >= 0),
+    allowed_product_ids TEXT[] DEFAULT '{}',
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE bundles ADD COLUMN IF NOT EXISTS allowed_product_ids TEXT[] DEFAULT '{}';
 
 -- 3. Tabel Pesanan & Transaksi (Mendukung Midtrans Online & Tunai/Cash)
 CREATE TABLE IF NOT EXISTS orders (
