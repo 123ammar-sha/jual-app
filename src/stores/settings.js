@@ -2,7 +2,10 @@ import { reactive, computed, ref } from 'vue';
 import { isPoOpenNow } from '../utils/schedule.js';
 
 // Ubah nama brand di satu tempat ini (atau melalui VITE_BRAND_NAME di .env)
-export const BRAND_NAME = import.meta.env.VITE_BRAND_NAME || 'NAMABRAY';
+export const BRAND_NAME =
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_BRAND_NAME) ||
+  (typeof process !== 'undefined' && process.env?.VITE_BRAND_NAME) ||
+  'KING ROYAL';
 
 const poClockTick = ref(Date.now());
 setInterval(() => {

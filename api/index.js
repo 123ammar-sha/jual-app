@@ -4,11 +4,12 @@ import dotenv from 'dotenv';
 import publicRoutes from './routes/public.js';
 import webhookRoutes from './routes/webhook.js';
 import adminRoutes from './routes/admin.js';
-import { BRAND_NAME } from '../src/stores/settings.js';
+
 
 dotenv.config();
 
 const app = express();
+const BRAND_NAME = process.env.VITE_BRAND_NAME || 'KING ROYAL';
 
 app.use(cors());
 app.use(express.json());
