@@ -20,15 +20,15 @@ const lastActiveOrder = ref(localStorage.getItem('last_active_order') || '');
     <!-- Smart Banner Pesanan Terakhir -->
     <div
       v-if="lastActiveOrder"
-      class="mb-6 bg-white border-2 border-[#141414] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm"
+      class="mb-6 bg-white border-2 border-[#59321A] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm"
     >
       <div class="flex items-center gap-2.5 text-xs font-bold">
-        <Receipt :size="16" :stroke-width="2" class="text-[#B8860B]" />
+        <Receipt :size="16" :stroke-width="2" class="text-[#B86B35]" />
         <span>Ada pesanan aktif: <span class="tabular-nums">{{ lastActiveOrder }}</span></span>
       </div>
       <RouterLink
         :to="`/ticket/${lastActiveOrder}`"
-        class="bg-[#141414] text-white rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wider"
+        class="bg-[#59321A] text-white rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wider"
       >
         Cek Status Pesanan Terakhir
       </RouterLink>
@@ -36,14 +36,14 @@ const lastActiveOrder = ref(localStorage.getItem('last_active_order') || '');
 
     <div class="flex items-center justify-between mb-8">
       <div>
-        <p class="text-xs font-bold uppercase tracking-wider text-[#5A554E]">Keranjang Belanja</p>
+        <p class="text-xs font-bold uppercase tracking-wider text-[#7D5236]">Keranjang Belanja</p>
         <h1 class="font-display text-3xl font-bold mt-1">
           Pesanan Anda ({{ totalPouchCount }} Pouch)
         </h1>
       </div>
       <RouterLink
         to="/"
-        class="border-2 border-[#141414] bg-white rounded-xl px-4 py-2 text-xs font-bold hover:bg-[#141414] hover:text-white transition-colors"
+        class="border-2 border-[#59321A] bg-white rounded-xl px-4 py-2 text-xs font-bold hover:bg-[#59321A] hover:text-white transition-colors"
       >
         + Tambah Lagi
       </RouterLink>
@@ -52,16 +52,16 @@ const lastActiveOrder = ref(localStorage.getItem('last_active_order') || '');
     <!-- Empty State -->
     <div
       v-if="cartState.items.length === 0 && cartState.bundles.length === 0"
-      class="bg-white border-2 border-[#141414] rounded-2xl p-12 text-center shadow-sm"
+      class="bg-white border-2 border-[#59321A] rounded-2xl p-12 text-center shadow-sm"
     >
-      <ShoppingBag :size="40" :stroke-width="2" class="mx-auto text-[#5A554E] mb-4" />
+      <ShoppingBag :size="40" :stroke-width="2" class="mx-auto text-[#7D5236] mb-4" />
       <p class="font-display text-2xl font-bold">Keranjang masih kosong</p>
-      <p class="text-sm text-[#5A554E] mt-2">
+      <p class="text-sm text-[#7D5236] mt-2">
         Pilih varian bronis kering satuan atau paket PO kardus di katalog.
       </p>
       <RouterLink
         to="/"
-        class="inline-block mt-6 bg-[#141414] text-white rounded-xl px-6 py-3 text-xs font-bold uppercase tracking-wider"
+        class="inline-block mt-6 bg-[#59321A] text-white rounded-xl px-6 py-3 text-xs font-bold uppercase tracking-wider"
       >
         Lihat Katalog
       </RouterLink>
@@ -69,7 +69,7 @@ const lastActiveOrder = ref(localStorage.getItem('last_active_order') || '');
 
     <!-- Cart Items -->
     <div v-else class="space-y-6">
-      <div class="bg-white border-2 border-[#141414] rounded-2xl divide-y divide-[#E5DEC9] shadow-sm overflow-hidden">
+      <div class="bg-white border-2 border-[#59321A] rounded-2xl divide-y divide-[#E5DEC9] shadow-sm overflow-hidden">
         <!-- Single Items -->
         <div
           v-for="item in cartState.items"
@@ -77,7 +77,7 @@ const lastActiveOrder = ref(localStorage.getItem('last_active_order') || '');
           class="p-4 sm:p-5 flex items-center justify-between gap-4"
         >
           <div class="flex items-center gap-3.5 min-w-0">
-            <div class="w-14 h-14 rounded-xl border border-[#141414] bg-[#F7F5F0] overflow-hidden shrink-0">
+            <div class="w-14 h-14 rounded-xl border border-[#59321A] bg-[#F7F5F0] overflow-hidden shrink-0">
               <img
                 v-if="item.image_url"
                 :src="item.image_url"
@@ -86,11 +86,11 @@ const lastActiveOrder = ref(localStorage.getItem('last_active_order') || '');
               />
             </div>
             <div class="min-w-0">
-              <p class="font-display text-base sm:text-lg font-bold text-[#141414] truncate">{{ item.name }}</p>
-              <p class="text-xs text-[#5A554E] mt-0.5 tabular-nums">
+              <p class="font-display text-base sm:text-lg font-bold text-[#59321A] truncate">{{ item.name }}</p>
+              <p class="text-xs text-[#7D5236] mt-0.5 tabular-nums">
                 {{ formatIDR(item.price) }} · {{ item.weight_info }}
               </p>
-              <div class="mt-2.5 inline-flex items-center border border-[#141414] rounded-xl overflow-hidden bg-[#FAF8F5]">
+              <div class="mt-2.5 inline-flex items-center border border-[#59321A] rounded-xl overflow-hidden bg-[#FDF8F2]">
                 <button
                   type="button"
                   @click="updateSingleItemQty(item.product_id, -1)"
@@ -121,23 +121,23 @@ const lastActiveOrder = ref(localStorage.getItem('last_active_order') || '');
           class="p-4 sm:p-5 flex items-start justify-between gap-4"
         >
           <div class="flex items-start gap-3.5 min-w-0">
-            <div class="w-14 h-14 rounded-xl border border-[#141414] bg-[#F7F5F0] overflow-hidden relative shrink-0">
+            <div class="w-14 h-14 rounded-xl border border-[#59321A] bg-[#F7F5F0] overflow-hidden relative shrink-0">
               <img
                 v-if="b.choices?.[0]?.image_url"
                 :src="b.choices[0].image_url"
                 :alt="b.name"
                 class="w-full h-full object-cover"
               />
-              <span class="absolute bottom-0 inset-x-0 bg-[#141414] text-white text-[8px] font-bold text-center py-0.5 uppercase tracking-wider">
+              <span class="absolute bottom-0 inset-x-0 bg-[#59321A] text-white text-[8px] font-bold text-center py-0.5 uppercase tracking-wider">
                 PAKET
               </span>
             </div>
             <div class="min-w-0">
-              <span class="inline-block bg-[#141414] text-white px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider mb-1">
+              <span class="inline-block bg-[#59321A] text-white px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider mb-1">
                 Paket PO Kardus
               </span>
-              <p class="font-display text-base sm:text-lg font-bold text-[#141414]">{{ b.name }}</p>
-              <ul class="mt-1 space-y-0.5 text-xs text-[#5A554E]">
+              <p class="font-display text-base sm:text-lg font-bold text-[#59321A]">{{ b.name }}</p>
+              <ul class="mt-1 space-y-0.5 text-xs text-[#7D5236]">
                 <li v-for="c in b.choices" :key="c.product_id" class="tabular-nums">
                   {{ c.quantity }}× {{ c.name }}
                 </li>
@@ -159,15 +159,15 @@ const lastActiveOrder = ref(localStorage.getItem('last_active_order') || '');
       </div>
 
       <!-- Summary & Checkout CTA -->
-      <div class="bg-white border-2 border-[#141414] rounded-2xl p-6 shadow-sm space-y-4">
+      <div class="bg-white border-2 border-[#59321A] rounded-2xl p-6 shadow-sm space-y-4">
         <div class="flex items-center justify-between">
-          <span class="text-sm font-bold text-[#5A554E]">Subtotal Pesanan</span>
+          <span class="text-sm font-bold text-[#7D5236]">Subtotal Pesanan</span>
           <span class="text-xl font-bold tabular-nums">{{ formatIDR(cartSubtotal) }}</span>
         </div>
         <button
           type="button"
           @click="router.push('/checkout')"
-          class="w-full inline-flex items-center justify-center gap-2 bg-[#141414] text-white rounded-xl py-4 text-xs font-bold uppercase tracking-wider hover:bg-[#2E2E2E] transition-colors"
+          class="w-full inline-flex items-center justify-center gap-2 bg-[#59321A] text-white rounded-xl py-4 text-xs font-bold uppercase tracking-wider hover:bg-[#2E2E2E] transition-colors"
         >
           <span>Lanjut ke Checkout</span>
           <ArrowRight :size="16" :stroke-width="2" />

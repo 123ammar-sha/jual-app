@@ -4,6 +4,7 @@ import { Package, ShoppingBag, MapPin, Clock, ExternalLink, Receipt } from 'luci
 import ProductDetailSheet from '../components/ProductDetailSheet.vue';
 import BundlePickerSheet from '../components/BundlePickerSheet.vue';
 import HeroStoryCarousel from '../components/HeroStoryCarousel.vue';
+import LocationMiniMap from '../components/LocationMiniMap.vue';
 import { addSingleItem, formatIDR } from '../stores/cart.js';
 import { storeConfig, setStoreConfig, BRAND_NAME, poStatus } from '../stores/settings.js';
 
@@ -35,68 +36,31 @@ onMounted(async () => {
 
 <template>
   <div>
-    <!-- Hero Section with Organic SVG Blob -->
-    <section class="relative overflow-hidden bg-[#1E1B18] text-white py-16 sm:py-24 px-5 sm:px-8">
-      <svg
-        class="absolute -top-20 -left-20 w-96 h-96 text-[#F3ECE1]/[0.06] pointer-events-none"
-        viewBox="0 0 200 200"
-        fill="currentColor"
-      >
-        <path d="M41.3,-70.5C53.6,-63.2,63.8,-52.2,71.2,-39.4C78.6,-26.6,83.2,-12,82.1,2.2C81,16.4,74.2,30.2,64.8,41.7C55.4,53.2,43.4,62.4,29.9,68.8C16.4,75.2,1.4,78.8,-13.4,76.9C-28.2,75,-42.8,67.6,-54.6,57.1C-66.4,46.6,-75.4,33,-79.6,18.1C-83.8,3.2,-83.2,-13,-77.1,-26.9C-71,-40.8,-59.4,-52.4,-46.1,-59.4C-32.8,-66.4,-17.8,-68.8,-2.2,-65.3C13.4,-61.8,29,-77.8,41.3,-70.5Z" transform="translate(100 100)" />
-      </svg>
-
-      <div class="relative max-w-3xl mx-auto text-center">
-        <span class="inline-flex items-center gap-2 bg-white/10 border border-white/20 rounded-xl px-3.5 py-1 text-xs font-bold tracking-wide mb-5">
-          <span
-            :class="[
-              'w-2 h-2 rounded-full inline-block',
-              poStatus.isOpen ? 'bg-[#FACC15]' : 'bg-red-400'
-            ]"
-          />
-          {{ poStatus.badgeText }}
-        </span>
-        <h1 class="font-display text-4xl sm:text-5xl font-bold tracking-tight leading-tight">
-          Crispy Brownies, Renyah di Setiap Gigitan
-        </h1>
-        <p class="text-sm sm:text-base text-white/75 max-w-md mx-auto mt-4 leading-relaxed">
-          Jadwal PO: {{ storeConfig.settings.po_schedule_text }}. Ready Pickup: {{ storeConfig.settings.pickup_schedule_text }}.
-        </p>
-        <div class="mt-8">
-          <a
-            href="#catalog"
-            class="inline-block bg-white text-[#1E1B18] rounded-xl px-7 py-3 text-xs font-bold uppercase tracking-wider shadow-sm hover:bg-[#FAF8F5] transition-colors"
-          >
-            Jelajahi Katalog
-          </a>
-        </div>
-      </div>
-    </section>
-
     <!-- Smart Banner Pesanan Terakhir -->
     <div v-if="lastActiveOrder" class="max-w-6xl mx-auto px-4 sm:px-8 pt-6">
-      <div class="bg-white border-2 border-[#141414] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
-        <div class="flex items-center gap-2.5 text-xs font-bold">
-          <Receipt :size="16" :stroke-width="2" class="text-[#B8860B]" />
+      <div class="bg-white border-2 border-[#59321A] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        <div class="flex items-center gap-2.5 text-xs font-bold text-[#59321A]">
+          <Receipt :size="16" :stroke-width="2" class="text-[#B86B35]" />
           <span>Anda memiliki pesanan aktif: <span class="tabular-nums">{{ lastActiveOrder }}</span></span>
         </div>
         <RouterLink
           :to="`/ticket/${lastActiveOrder}`"
-          class="bg-[#141414] text-white rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wider"
+          class="bg-[#59321A] hover:bg-[#704022] text-white rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors"
         >
           Cek Status Pesanan Terakhir
         </RouterLink>
       </div>
     </div>
 
-    <!-- Hero Story Carousel (Tepat di Atas Katalog) -->
+    <!-- Hero Story Carousel (Pembuka Utama di Paling Atas) -->
     <HeroStoryCarousel :products="products" @select="(p) => (selectedProduct = p)" />
 
     <!-- Katalog & Segmented Mode Toggle -->
-    <section id="catalog" class="py-12 sm:py-16 px-4 sm:px-8">
+    <section id="catalog" class="py-10 px-4 sm:px-6">
       <div class="max-w-6xl mx-auto">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-10">
           <div>
-            <p class="text-xs font-bold uppercase tracking-wider text-[#5A554E]">Pilih Mode Pembelian</p>
+            <p class="text-xs font-bold uppercase tracking-wider text-[#7D5236]">Pilih Mode Pembelian</p>
             <h2 class="font-display text-2xl sm:text-3xl font-bold mt-1">
               {{ purchaseMode === 'SINGLE' ? 'Varian Rasa Satuan' : 'Paket PO Kardus (Custom Isi)' }}
             </h2>
@@ -109,8 +73,8 @@ onMounted(async () => {
               :class="[
                 'inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors',
                 purchaseMode === 'SINGLE'
-                  ? 'bg-[#1E1B18] text-white'
-                  : 'text-[#5A554E] hover:text-[#1E1B18]'
+                  ? 'bg-[#59321A] text-white'
+                  : 'text-[#7D5236] hover:text-[#59321A]'
               ]"
             >
               <ShoppingBag :size="15" :stroke-width="2" />
@@ -122,8 +86,8 @@ onMounted(async () => {
               :class="[
                 'inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors',
                 purchaseMode === 'BUNDLE'
-                  ? 'bg-[#1E1B18] text-white'
-                  : 'text-[#5A554E] hover:text-[#1E1B18]'
+                  ? 'bg-[#59321A] text-white'
+                  : 'text-[#7D5236] hover:text-[#59321A]'
               ]"
             >
               <Package :size="15" :stroke-width="2" />
@@ -132,7 +96,7 @@ onMounted(async () => {
           </div>
         </div>
 
-        <div v-if="loading" class="py-16 text-center text-sm font-bold text-[#5A554E]">
+        <div v-if="loading" class="py-16 text-center text-sm font-bold text-[#7D5236]">
           Memuat katalog PO...
         </div>
         <div v-else-if="errorMsg" class="py-16 text-center text-sm text-red-700">
@@ -141,19 +105,19 @@ onMounted(async () => {
 
         <!-- MODE 1: BELI SATUAN -->
         <template v-else-if="purchaseMode === 'SINGLE'">
-          <div v-if="products.length === 0" class="py-16 text-center text-sm text-[#5A554E]">
+          <div v-if="products.length === 0" class="py-16 text-center text-sm text-[#7D5236]">
             Belum ada varian yang dibuka untuk PO saat ini.
           </div>
 
-          <div v-else class="grid grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-7">
+          <div v-else class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
             <article
               v-for="p in products"
               :key="p.id"
-              class="bg-white border-2 border-[#141414] rounded-2xl overflow-hidden flex flex-col shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
+              class="bg-white border-2 border-[#59321A] rounded-2xl overflow-hidden flex flex-col transition-all hover:-translate-y-1 hover:shadow-[4px_4px_0px_#59321A]"
             >
               <div
                 @click="selectedProduct = p"
-                class="aspect-square w-full bg-[#F7F5F0] overflow-hidden relative group cursor-pointer border-b-2 border-[#141414]"
+                class="aspect-square w-full bg-[#F5EBE0] overflow-hidden relative group cursor-pointer border-b-2 border-[#59321A]"
               >
                 <img
                   v-if="p.image_url"
@@ -163,24 +127,27 @@ onMounted(async () => {
                 />
                 <div
                   v-else
-                  class="w-full h-full flex items-center justify-center font-display text-xl text-[#9E978E]"
+                  class="w-full h-full flex items-center justify-center font-display text-xl text-[#7D5236]"
                 >
                   {{ BRAND_NAME }}
                 </div>
-                <span class="absolute top-2.5 left-2.5 bg-[#141414]/90 text-white px-2.5 py-1 rounded-xl text-[10px] font-bold tracking-wider uppercase">
+                <span class="absolute top-2.5 left-2.5 bg-[#59321A] text-[#FDF8F2] px-2.5 py-1 rounded-xl text-[10px] font-bold tracking-wider uppercase">
                   {{ poStatus.isOpen ? 'OPEN PO' : 'TUTUP PO' }}
                 </span>
               </div>
 
               <div class="p-3.5 sm:p-4 flex flex-col flex-1">
-                <div @click="selectedProduct = p" class="cursor-pointer">
-                  <h3 class="font-display font-bold text-base sm:text-lg leading-snug line-clamp-1 text-[#141414]">
+                <div @click="selectedProduct = p" class="cursor-pointer space-y-1">
+                  <h3 class="font-display font-bold text-base sm:text-lg leading-snug line-clamp-1 text-[#59321A]">
                     {{ p.name }}
                   </h3>
-                  <p class="font-bold text-sm sm:text-base text-[#141414] tabular-nums mt-0.5">
+                  <p class="font-extrabold text-sm sm:text-base text-[#B86B35] tabular-nums">
                     {{ formatIDR(p.price) }}
                   </p>
-                  <p class="text-xs text-stone-500 line-clamp-1 mt-1">
+                  <span class="inline-block bg-[#F5EBE0] text-[#59321A] px-2 py-0.5 rounded-lg text-[10px] font-bold">
+                    Pouch Renyah • Fresh PO
+                  </span>
+                  <p class="text-xs text-[#7D5236] line-clamp-2 min-h-[2rem] pt-0.5 leading-relaxed">
                     {{ p.description }}
                   </p>
                 </div>
@@ -189,19 +156,44 @@ onMounted(async () => {
                     type="button"
                     :disabled="!poStatus.isOpen"
                     @click="addSingleItem(p, 1)"
-                    class="w-full bg-[#141414] text-white rounded-xl py-2 text-xs font-bold uppercase tracking-wider hover:bg-[#2E2E2E] transition-colors disabled:opacity-40"
+                    class="w-full bg-[#59321A] hover:bg-[#704022] text-white rounded-xl py-2 text-xs font-bold uppercase tracking-wider transition-colors disabled:opacity-40"
                   >
                     {{ poStatus.isOpen ? 'TAMBAH +' : 'PO Sedang Tutup' }}
                   </button>
                 </div>
               </div>
             </article>
+
+            <!-- Kartu Promo Khusus Paket PO Kardus Custom -->
+            <div
+              v-if="bundles.length > 0"
+              class="bg-[#F5EBE0] border-2 border-dashed border-[#59321A] rounded-2xl p-4 sm:p-5 flex flex-col justify-between text-center"
+            >
+              <div class="flex-1 flex flex-col items-center justify-center py-4 space-y-2.5">
+                <div class="w-12 h-12 rounded-2xl bg-white border-2 border-[#59321A] flex items-center justify-center text-[#59321A]">
+                  <Package :size="24" :stroke-width="2" />
+                </div>
+                <h3 class="font-display text-base sm:text-lg font-bold text-[#59321A] leading-snug">
+                  Beli Banyak Lebih Hemat (Paket Kardus)
+                </h3>
+                <p class="text-xs text-[#7D5236] leading-relaxed">
+                  Pilih sendiri kombinasi rasa favoritmu
+                </p>
+              </div>
+              <button
+                type="button"
+                @click="bundles.length === 1 ? (selectedBundle = bundles[0]) : (purchaseMode = 'BUNDLE')"
+                class="w-full bg-[#59321A] hover:bg-[#704022] text-white rounded-xl py-2.5 px-3 text-xs font-bold uppercase tracking-wider transition-colors"
+              >
+                Susun Paket Kardus →
+              </button>
+            </div>
           </div>
         </template>
 
         <!-- MODE 2: PAKET PO KARDUS -->
         <template v-else>
-          <div v-if="bundles.length === 0" class="py-16 text-center text-sm text-[#5A554E]">
+          <div v-if="bundles.length === 0" class="py-16 text-center text-sm text-[#7D5236]">
             Belum ada paket PO kardus aktif saat ini.
           </div>
 
@@ -209,14 +201,14 @@ onMounted(async () => {
             <div
               v-for="b in bundles"
               :key="b.id"
-              class="bg-white border-2 border-[#141414] rounded-2xl p-6 sm:p-8 flex flex-col justify-between gap-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
+              class="bg-white border-2 border-[#59321A] rounded-2xl p-6 sm:p-8 flex flex-col justify-between gap-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
             >
               <div>
-                <span class="inline-block bg-[#FAF8F5] border border-[#E5DEC9] rounded-xl px-3 py-1 text-[11px] font-bold uppercase tracking-wider mb-3 tabular-nums">
+                <span class="inline-block bg-[#FDF8F2] border border-[#E5DEC9] rounded-xl px-3 py-1 text-[11px] font-bold uppercase tracking-wider mb-3 tabular-nums">
                   Mix & Match {{ b.required_qty }} Pouch
                 </span>
-                <h3 class="font-display text-2xl font-bold text-[#1E1B18]">{{ b.name }}</h3>
-                <p v-if="b.description" class="text-sm text-[#5A554E] mt-2 leading-relaxed">
+                <h3 class="font-display text-2xl font-bold text-[#59321A]">{{ b.name }}</h3>
+                <p v-if="b.description" class="text-sm text-[#7D5236] mt-2 leading-relaxed">
                   {{ b.description }}
                 </p>
               </div>
@@ -226,7 +218,7 @@ onMounted(async () => {
                   type="button"
                   :disabled="!poStatus.isOpen"
                   @click="selectedBundle = b"
-                  class="bg-[#1E1B18] text-white rounded-xl px-5 py-3 text-xs font-bold uppercase tracking-wider disabled:opacity-40"
+                  class="bg-[#59321A] text-white rounded-xl px-5 py-3 text-xs font-bold uppercase tracking-wider disabled:opacity-40"
                 >
                   {{ poStatus.isOpen ? 'Pilih Isi Kardus' : 'PO Tutup' }}
                 </button>
@@ -241,27 +233,77 @@ onMounted(async () => {
     <section
       id="locations"
       v-if="storeConfig.pickupLocations.length > 0"
-      class="py-14 sm:py-16 px-4 sm:px-8"
+      class="py-10 px-4 sm:px-6"
     >
       <div class="max-w-6xl mx-auto">
-        <div class="mb-8">
-          <p class="text-xs font-bold uppercase tracking-wider text-[#5A554E]">Titik Pengambilan</p>
-          <h2 class="font-display text-2xl sm:text-3xl font-bold mt-1">Lokasi Pickup & Store</h2>
+        <div class="mb-6">
+          <p class="text-xs font-bold uppercase tracking-wider text-[#B86B35]">Titik Pengambilan</p>
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-[#59321A] mt-1">Lokasi Pickup & Store</h2>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- Jika hanya 1 lokasi: Kartu 2 Kolom Seimbang + Mini Map -->
+        <div
+          v-if="storeConfig.pickupLocations.length === 1"
+          class="bg-white border-2 border-[#59321A] rounded-2xl p-6 grid grid-cols-1 md:grid-cols-2 gap-6 items-center"
+        >
+          <div class="space-y-3">
+            <div class="flex items-start gap-2.5">
+              <MapPin :size="20" :stroke-width="2" class="text-[#59321A] shrink-0 mt-0.5" />
+              <h3 class="font-display text-xl font-bold text-[#59321A]">
+                {{ storeConfig.pickupLocations[0].name }}
+              </h3>
+            </div>
+            <p class="text-sm text-[#7D5236] leading-relaxed">
+              {{ storeConfig.pickupLocations[0].address_detail }}
+            </p>
+            <p class="inline-flex items-center gap-1.5 text-xs font-bold text-[#59321A]">
+              <Clock :size="14" :stroke-width="2" />
+              <span>{{ storeConfig.pickupLocations[0].operational_hours }}</span>
+            </p>
+            <div class="pt-2">
+              <a
+                v-if="storeConfig.pickupLocations[0].latitude != null && storeConfig.pickupLocations[0].longitude != null"
+                :href="`https://www.google.com/maps?q=${storeConfig.pickupLocations[0].latitude},${storeConfig.pickupLocations[0].longitude}`"
+                target="_blank"
+                rel="noopener"
+                class="inline-flex items-center gap-2 bg-[#59321A] hover:bg-[#704022] text-white rounded-xl px-5 py-2.5 text-xs font-bold uppercase tracking-wider transition-colors"
+              >
+                <span>Buka di Google Maps</span>
+                <ExternalLink :size="13" :stroke-width="2" />
+              </a>
+              <a
+                v-else-if="storeConfig.pickupLocations[0].maps_link"
+                :href="storeConfig.pickupLocations[0].maps_link"
+                target="_blank"
+                rel="noopener"
+                class="inline-flex items-center gap-2 bg-[#59321A] hover:bg-[#704022] text-white rounded-xl px-5 py-2.5 text-xs font-bold uppercase tracking-wider transition-colors"
+              >
+                <span>Buka di Google Maps</span>
+                <ExternalLink :size="13" :stroke-width="2" />
+              </a>
+            </div>
+          </div>
+
+          <LocationMiniMap
+            :lat="Number(storeConfig.pickupLocations[0].latitude ?? -7.5666)"
+            :lng="Number(storeConfig.pickupLocations[0].longitude ?? 110.8167)"
+          />
+        </div>
+
+        <!-- Jika 2 atau lebih lokasi: Grid 2-3 Kolom -->
+        <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           <div
             v-for="loc in storeConfig.pickupLocations"
             :key="loc.id"
-            class="bg-white border border-[#E5DEC9] rounded-2xl p-5 shadow-[0_2px_10px_rgba(0,0,0,0.04)] flex flex-col justify-between gap-4"
+            class="bg-white border-2 border-[#59321A] rounded-2xl p-6 flex flex-col justify-between gap-4"
           >
             <div class="space-y-2">
               <div class="flex items-start gap-2.5">
-                <MapPin :size="18" :stroke-width="2" class="text-[#1E1B18] shrink-0 mt-0.5" />
-                <h3 class="font-display text-lg font-bold">{{ loc.name }}</h3>
+                <MapPin :size="18" :stroke-width="2" class="text-[#59321A] shrink-0 mt-0.5" />
+                <h3 class="font-display text-lg font-bold text-[#59321A]">{{ loc.name }}</h3>
               </div>
-              <p class="text-xs text-[#5A554E] leading-relaxed">{{ loc.address_detail }}</p>
-              <p class="inline-flex items-center gap-1.5 text-xs font-medium text-[#1E1B18]">
+              <p class="text-xs text-[#7D5236] leading-relaxed">{{ loc.address_detail }}</p>
+              <p class="inline-flex items-center gap-1.5 text-xs font-medium text-[#59321A]">
                 <Clock :size="13" :stroke-width="2" />
                 <span>{{ loc.operational_hours }}</span>
               </p>
@@ -271,7 +313,7 @@ onMounted(async () => {
               :href="`https://www.google.com/maps?q=${loc.latitude},${loc.longitude}`"
               target="_blank"
               rel="noopener"
-              class="inline-flex items-center gap-1.5 text-xs font-bold underline underline-offset-4"
+              class="inline-flex items-center gap-1.5 text-xs font-bold underline underline-offset-4 text-[#59321A]"
             >
               <span>Lihat di Peta</span>
               <ExternalLink :size="12" :stroke-width="2" />
@@ -281,7 +323,7 @@ onMounted(async () => {
               :href="loc.maps_link"
               target="_blank"
               rel="noopener"
-              class="inline-flex items-center gap-1.5 text-xs font-bold underline underline-offset-4"
+              class="inline-flex items-center gap-1.5 text-xs font-bold underline underline-offset-4 text-[#59321A]"
             >
               <span>Lihat di Peta</span>
               <ExternalLink :size="12" :stroke-width="2" />
@@ -302,10 +344,10 @@ onMounted(async () => {
         class="flex shrink-0 items-center animate-marquee-track"
       >
         <template v-for="n in 4" :key="`${track}-${n}`">
-          <span class="font-display text-2xl sm:text-3xl font-bold text-[#141414] tracking-wide px-4">
+          <span class="font-display text-2xl sm:text-3xl font-bold text-[#59321A] tracking-wide px-4">
             {{ BRAND_NAME }} — {{ storeConfig.settings.marquee_text }}
           </span>
-          <span class="text-xl text-[#B8860B] px-2">✦</span>
+          <span class="text-xl text-[#B86B35] px-2">✦</span>
         </template>
       </div>
     </section>

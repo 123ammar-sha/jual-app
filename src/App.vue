@@ -11,7 +11,7 @@ const isAdminRoute = computed(() => route.path.startsWith('/admin'));
 </script>
 
 <template>
-  <div class="min-h-screen flex flex-col bg-[#FAF8F5] bg-doodle-sticky text-[#1E1B18]">
+  <div class="min-h-screen flex flex-col bg-[#FDF8F2] bg-doodle-sticky text-[#59321A]">
     <Navbar v-if="!isAdminRoute" />
 
     <!-- Toast Notification -->
@@ -25,7 +25,7 @@ const isAdminRoute = computed(() => route.path.startsWith('/admin'));
     >
       <div
         v-if="cartState.toastMessage"
-        class="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 bg-[#1E1B18] text-white rounded-xl px-4 py-3 text-xs font-medium shadow-[0_4px_16px_rgba(0,0,0,0.12)]"
+        class="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 bg-[#59321A] text-white rounded-xl px-4 py-3 text-xs font-medium shadow-[0_4px_16px_rgba(0,0,0,0.12)]"
       >
         <CheckCircle2 :size="16" :stroke-width="2" class="text-[#FACC15] shrink-0" />
         <span>{{ cartState.toastMessage }}</span>
@@ -38,7 +38,7 @@ const isAdminRoute = computed(() => route.path.startsWith('/admin'));
 
     <footer
       v-if="!isAdminRoute"
-      class="relative overflow-hidden bg-[#1E1B18] text-white py-12 px-5 sm:px-8"
+      class="relative overflow-hidden bg-[#59321A] text-white py-12 px-5 sm:px-8"
     >
       <!-- Organic SVG Wave Decoration -->
       <svg
@@ -60,7 +60,7 @@ const isAdminRoute = computed(() => route.path.startsWith('/admin'));
             :href="getAdminWaUrl()"
             target="_blank"
             rel="noopener"
-            class="inline-flex items-center gap-2 bg-white text-[#141414] px-5 py-2.5 rounded-full font-bold text-sm mt-4 hover:bg-[#FAF8F5] transition-colors"
+            class="inline-flex items-center gap-2 bg-white text-[#59321A] px-5 py-2.5 rounded-full font-bold text-sm mt-4 hover:bg-[#FDF8F2] transition-colors"
           >
             <MessageCircle :size="16" :stroke-width="2" />
             <span>Hubungi Admin</span>
@@ -78,7 +78,7 @@ const isAdminRoute = computed(() => route.path.startsWith('/admin'));
           <RouterLink to="/admin" class="hover:text-white transition-colors">Admin Panel</RouterLink>
         </nav>
 
-        <p class="text-xs text-stone-500 mt-4">
+        <p class="text-xs text-[#7D5236] mt-4">
           &copy; 2026 {{ BRAND_NAME }}. All rights reserved.
         </p>
       </div>

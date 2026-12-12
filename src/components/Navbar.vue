@@ -31,7 +31,7 @@ function isActive(path) {
     <!-- Top Announcement Bar (Seamless Slow Marquee + Auto-hide saat scroll > 40px) -->
     <div
       :class="[
-        'bg-[#141414] text-white flex items-center text-[11px] font-medium tracking-wide transition-all duration-300 overflow-hidden whitespace-nowrap marquee-group',
+        'bg-[#59321A] text-white flex items-center text-[11px] font-medium tracking-wide transition-all duration-300 overflow-hidden whitespace-nowrap marquee-group',
         isScrolled ? 'max-h-0 opacity-0' : 'max-h-10 h-9 opacity-100'
       ]"
     >
@@ -64,7 +64,7 @@ function isActive(path) {
               to="/"
               :class="[
                 'px-3 py-1.5 rounded-lg transition-colors',
-                isActive('/') ? 'bg-[#141414] text-white' : 'text-[#1E1B18] hover:bg-[#FAF8F5]'
+                isActive('/') ? 'bg-[#59321A] text-white' : 'text-[#59321A] hover:bg-[#FDF8F2]'
               ]"
             >
               SHOP
@@ -73,7 +73,7 @@ function isActive(path) {
               to="/about"
               :class="[
                 'px-3 py-1.5 rounded-lg transition-colors',
-                isActive('/about') ? 'bg-[#141414] text-white' : 'text-[#1E1B18] hover:bg-[#FAF8F5]'
+                isActive('/about') ? 'bg-[#59321A] text-white' : 'text-[#59321A] hover:bg-[#FDF8F2]'
               ]"
             >
               ABOUT
@@ -82,7 +82,7 @@ function isActive(path) {
               to="/delivery"
               :class="[
                 'px-3 py-1.5 rounded-lg transition-colors',
-                isActive('/delivery') ? 'bg-[#141414] text-white' : 'text-[#1E1B18] hover:bg-[#FAF8F5]'
+                isActive('/delivery') ? 'bg-[#59321A] text-white' : 'text-[#59321A] hover:bg-[#FDF8F2]'
               ]"
             >
               DELIVERY
@@ -93,7 +93,7 @@ function isActive(path) {
             type="button"
             @click="mobileMenuOpen = !mobileMenuOpen"
             aria-label="Toggle Menu"
-            class="md:hidden w-9 h-9 inline-flex items-center justify-center border border-[#E5DEC9] bg-[#FAF8F5] rounded-xl text-[#1E1B18]"
+            class="md:hidden w-9 h-9 inline-flex items-center justify-center border border-[#E5DEC9] bg-[#FDF8F2] rounded-xl text-[#59321A]"
           >
             <X v-if="mobileMenuOpen" :size="16" :stroke-width="2" />
             <Menu v-else :size="16" :stroke-width="2" />
@@ -103,7 +103,7 @@ function isActive(path) {
         <!-- Kolom 2 (Tengah): Logo 1 Baris Utuh -->
         <RouterLink
           to="/"
-          class="text-center whitespace-nowrap truncate font-display text-lg sm:text-2xl font-bold tracking-wide text-[#1E1B18]"
+          class="text-center whitespace-nowrap truncate font-display text-lg sm:text-2xl font-bold tracking-wide text-[#59321A]"
         >
           {{ BRAND_NAME }}
         </RouterLink>
@@ -114,7 +114,7 @@ function isActive(path) {
             :href="getAdminWaUrl()"
             target="_blank"
             rel="noopener"
-            class="w-9 h-9 sm:w-auto sm:px-3 inline-flex items-center justify-center gap-1.5 border border-[#E5DEC9] bg-[#FAF8F5] hover:bg-[#141414] hover:text-white rounded-xl text-xs font-bold transition-colors"
+            class="w-9 h-9 sm:w-auto sm:px-3 inline-flex items-center justify-center gap-1.5 border border-[#E5DEC9] bg-[#FDF8F2] hover:bg-[#59321A] hover:text-white rounded-xl text-xs font-bold transition-colors"
             title="Hubungi Admin"
           >
             <MessageCircle :size="16" :stroke-width="2" />
@@ -122,13 +122,13 @@ function isActive(path) {
           </a>
           <RouterLink
             to="/cart"
-            class="h-9 px-2.5 inline-flex items-center gap-1.5 border border-[#E5DEC9] bg-[#FAF8F5] hover:bg-[#141414] hover:text-white rounded-xl text-xs font-bold transition-colors shadow-sm"
+            class="h-9 px-2.5 inline-flex items-center gap-1.5 border border-[#E5DEC9] bg-[#FDF8F2] hover:bg-[#59321A] hover:text-white rounded-xl text-xs font-bold transition-colors shadow-sm"
           >
             <ShoppingBag :size="16" :stroke-width="2" />
             <span
               :class="[
                 'tabular-nums transition-transform duration-300',
-                cartState.badgeBounce ? 'scale-125 text-[#B8860B]' : 'scale-100'
+                cartState.badgeBounce ? 'scale-125 text-[#B86B35]' : 'scale-100'
               ]"
             >
               {{ totalCartCount }}
@@ -145,21 +145,21 @@ function isActive(path) {
         <RouterLink
           to="/"
           @click="mobileMenuOpen = false"
-          :class="['px-3 py-1.5 rounded-lg', isActive('/') ? 'bg-[#141414] text-white' : 'text-[#1E1B18]']"
+          :class="['px-3 py-1.5 rounded-lg', isActive('/') ? 'bg-[#59321A] text-white' : 'text-[#59321A]']"
         >
           SHOP
         </RouterLink>
         <RouterLink
           to="/about"
           @click="mobileMenuOpen = false"
-          :class="['px-3 py-1.5 rounded-lg', isActive('/about') ? 'bg-[#141414] text-white' : 'text-[#1E1B18]']"
+          :class="['px-3 py-1.5 rounded-lg', isActive('/about') ? 'bg-[#59321A] text-white' : 'text-[#59321A]']"
         >
           ABOUT
         </RouterLink>
         <RouterLink
           to="/delivery"
           @click="mobileMenuOpen = false"
-          :class="['px-3 py-1.5 rounded-lg', isActive('/delivery') ? 'bg-[#141414] text-white' : 'text-[#1E1B18]']"
+          :class="['px-3 py-1.5 rounded-lg', isActive('/delivery') ? 'bg-[#59321A] text-white' : 'text-[#59321A]']"
         >
           DELIVERY
         </RouterLink>

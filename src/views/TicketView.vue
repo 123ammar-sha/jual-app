@@ -138,20 +138,20 @@ const adminWaLink = computed(() => {
 
 <template>
   <div class="py-12 sm:py-16 px-4">
-    <div v-if="loading" class="text-center text-xs font-bold uppercase tracking-wider text-[#5A554E]">
+    <div v-if="loading" class="text-center text-xs font-bold uppercase tracking-wider text-[#7D5236]">
       Memuat Tiket...
     </div>
-    <div v-else-if="errorMsg && !ticket" class="max-w-md mx-auto bg-white border-2 border-[#141414] rounded-2xl p-8 text-center shadow-sm">
+    <div v-else-if="errorMsg && !ticket" class="max-w-md mx-auto bg-white border-2 border-[#59321A] rounded-2xl p-8 text-center shadow-sm">
       <p class="font-display text-xl font-bold">{{ errorMsg }}</p>
     </div>
 
     <div
       v-else-if="ticket"
-      class="max-w-md mx-auto bg-white border-2 border-[#141414] rounded-2xl p-6 sm:p-8 shadow-sm"
+      class="max-w-md mx-auto bg-white border-2 border-[#59321A] rounded-2xl p-6 sm:p-8 shadow-sm"
     >
       <div class="text-center border-b border-dashed border-[#E5DEC9] pb-6">
         <p class="font-display text-3xl font-bold tracking-wide">{{ BRAND_NAME }}</p>
-        <p class="text-[11px] font-bold uppercase tracking-wider text-[#5A554E] mt-1">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-[#7D5236] mt-1">
           {{ ticket.payment_status === 'PENDING' ? 'Menunggu Pembayaran' : 'E-Receipt & Pickup Ticket' }}
         </p>
 
@@ -161,8 +161,8 @@ const adminWaLink = computed(() => {
             ticket.order_status === 'CANCELLED'
               ? 'border-red-700 text-red-700 bg-red-50'
               : ticket.payment_status === 'PAID'
-              ? 'border-[#141414] bg-[#141414] text-white'
-              : 'border-[#141414] bg-[#FAF8F5] text-[#141414]'
+              ? 'border-[#59321A] bg-[#59321A] text-white'
+              : 'border-[#59321A] bg-[#FDF8F2] text-[#59321A]'
           ]"
         >
           <span v-if="ticket.order_status === 'CANCELLED'">PESANAN DIBATALKAN</span>
@@ -180,14 +180,14 @@ const adminWaLink = computed(() => {
         class="py-6 border-b border-dashed border-[#E5DEC9] space-y-5"
       >
         <!-- Total & Countdown -->
-        <div class="flex items-center justify-between bg-[#FAF8F5] border border-[#E5DEC9] rounded-xl px-4 py-3">
+        <div class="flex items-center justify-between bg-[#FDF8F2] border border-[#E5DEC9] rounded-xl px-4 py-3">
           <div>
-            <p class="text-[10px] font-bold uppercase tracking-wider text-[#5A554E]">Total Tagihan</p>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-[#7D5236]">Total Tagihan</p>
             <p class="text-lg font-bold tabular-nums">{{ formatIDR(ticket.total_amount) }}</p>
           </div>
           <div v-if="countdownText" class="text-right">
-            <p class="text-[10px] font-bold uppercase tracking-wider text-[#5A554E]">Batas Waktu</p>
-            <p class="inline-flex items-center gap-1 text-sm font-bold tabular-nums text-[#B8860B]">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-[#7D5236]">Batas Waktu</p>
+            <p class="inline-flex items-center gap-1 text-sm font-bold tabular-nums text-[#B86B35]">
               <Clock :size="14" :stroke-width="2" />
               <span>{{ countdownText }}</span>
             </p>
@@ -196,35 +196,35 @@ const adminWaLink = computed(() => {
 
         <!-- Channel: QRIS -->
         <div v-if="ticket.payment_channel === 'QRIS' && ticket.payment_qr_url" class="flex flex-col items-center space-y-3">
-          <div class="border-2 border-[#141414] rounded-2xl p-4 bg-white">
+          <div class="border-2 border-[#59321A] rounded-2xl p-4 bg-white">
             <img :src="ticket.payment_qr_url" alt="QRIS Pembayaran" class="w-56 h-56 object-contain" />
           </div>
           <button
             type="button"
             @click="downloadQris"
-            class="inline-flex items-center gap-2 border-2 border-[#141414] bg-[#FAF8F5] hover:bg-[#141414] hover:text-white rounded-xl px-4 py-2 text-xs font-bold transition-colors"
+            class="inline-flex items-center gap-2 border-2 border-[#59321A] bg-[#FDF8F2] hover:bg-[#59321A] hover:text-white rounded-xl px-4 py-2 text-xs font-bold transition-colors"
           >
             <Download :size="14" :stroke-width="2" />
             <span>Download / Simpan Gambar QRIS</span>
           </button>
-          <p class="text-[11px] text-center text-[#5A554E]">
+          <p class="text-[11px] text-center text-[#7D5236]">
             Scan atau unggah gambar QRIS di aplikasi GoPay, OVO, DANA, ShopeePay, atau M-Banking Anda.
           </p>
         </div>
 
         <!-- Channel: Virtual Account -->
         <div v-else-if="ticket.payment_channel === 'VA' && ticket.payment_va_number" class="space-y-3">
-          <div class="border-2 border-[#141414] rounded-2xl p-4 bg-[#FAF8F5] text-center space-y-2">
-            <span class="inline-block bg-[#141414] text-white px-3 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider">
+          <div class="border-2 border-[#59321A] rounded-2xl p-4 bg-[#FDF8F2] text-center space-y-2">
+            <span class="inline-block bg-[#59321A] text-white px-3 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider">
               {{ ticket.payment_bank }} VIRTUAL ACCOUNT
             </span>
-            <p class="font-mono text-xl font-bold tracking-wider text-[#141414] break-all">
+            <p class="font-mono text-xl font-bold tracking-wider text-[#59321A] break-all">
               {{ ticket.payment_va_number }}
             </p>
             <button
               type="button"
               @click="copyVa"
-              class="inline-flex items-center gap-1.5 border border-[#141414] bg-white rounded-xl px-3.5 py-1.5 text-xs font-bold hover:bg-[#141414] hover:text-white transition-colors"
+              class="inline-flex items-center gap-1.5 border border-[#59321A] bg-white rounded-xl px-3.5 py-1.5 text-xs font-bold hover:bg-[#59321A] hover:text-white transition-colors"
             >
               <Check v-if="copiedVa" :size="13" :stroke-width="2" />
               <Copy v-else :size="13" :stroke-width="2" />
@@ -239,7 +239,7 @@ const adminWaLink = computed(() => {
             type="button"
             :disabled="checking"
             @click="loadTicket(true)"
-            class="w-full inline-flex items-center justify-center gap-2 bg-[#141414] text-white rounded-xl py-3.5 text-xs font-bold uppercase tracking-wider hover:bg-[#2E2E2E] transition-colors disabled:opacity-60"
+            class="w-full inline-flex items-center justify-center gap-2 bg-[#59321A] text-white rounded-xl py-3.5 text-xs font-bold uppercase tracking-wider hover:bg-[#2E2E2E] transition-colors disabled:opacity-60"
           >
             <RefreshCw :size="15" :stroke-width="2" :class="{ 'animate-spin': checking }" />
             <span>{{ checking ? 'MENGECEK...' : 'CEK STATUS PEMBAYARAN' }}</span>
@@ -261,7 +261,7 @@ const adminWaLink = computed(() => {
         v-if="ticket.order_status !== 'CANCELLED' && ticket.payment_status !== 'PENDING'"
         class="py-7 flex flex-col items-center border-b border-dashed border-[#E5DEC9]"
       >
-        <QrcodeVue :value="ticket.order_code" :size="168" level="M" foreground="#141414" background="#FFFFFF" />
+        <QrcodeVue :value="ticket.order_code" :size="168" level="M" foreground="#59321A" background="#FFFFFF" />
         <p class="mt-3 text-xs font-bold tracking-widest uppercase tabular-nums">
           {{ ticket.order_code }}
         </p>
@@ -269,19 +269,19 @@ const adminWaLink = computed(() => {
 
       <div class="py-5 space-y-2 text-xs border-b border-dashed border-[#E5DEC9]">
         <div class="flex justify-between">
-          <span class="text-[#5A554E] font-bold uppercase">Kode Order</span>
+          <span class="text-[#7D5236] font-bold uppercase">Kode Order</span>
           <span class="font-bold tabular-nums">{{ ticket.order_code }}</span>
         </div>
         <div class="flex justify-between">
-          <span class="text-[#5A554E] font-bold uppercase">Pemesan</span>
+          <span class="text-[#7D5236] font-bold uppercase">Pemesan</span>
           <span class="font-bold">{{ ticket.customer_name }}</span>
         </div>
         <div class="flex justify-between">
-          <span class="text-[#5A554E] font-bold uppercase">Metode</span>
+          <span class="text-[#7D5236] font-bold uppercase">Metode</span>
           <span class="font-bold">{{ ticket.delivery_method }}</span>
         </div>
         <div v-if="ticket.pickup_location_name" class="flex justify-between gap-4">
-          <span class="text-[#5A554E] font-bold uppercase">Lokasi Pickup</span>
+          <span class="text-[#7D5236] font-bold uppercase">Lokasi Pickup</span>
           <span class="font-bold text-right">{{ ticket.pickup_location_name }}</span>
         </div>
       </div>
@@ -289,15 +289,15 @@ const adminWaLink = computed(() => {
       <!-- Sorotan Jadwal Ambil / Antar -->
       <div
         v-if="ticket.scheduled_date"
-        class="my-4 bg-[#FAF8F5] border-2 border-[#141414] rounded-xl p-3.5 flex items-start gap-2.5"
+        class="my-4 bg-[#FDF8F2] border-2 border-[#59321A] rounded-xl p-3.5 flex items-start gap-2.5"
       >
-        <Calendar :size="16" :stroke-width="2" class="text-[#B8860B] shrink-0 mt-0.5" />
+        <Calendar :size="16" :stroke-width="2" class="text-[#B86B35] shrink-0 mt-0.5" />
         <div class="text-xs">
-          <p class="font-bold uppercase tracking-wider text-[#5A554E]">
+          <p class="font-bold uppercase tracking-wider text-[#7D5236]">
             Jadwal {{ ticket.delivery_method === 'PICKUP' ? 'Pengambilan' : 'Pengantaran' }}
           </p>
-          <p class="font-bold text-sm text-[#141414] mt-0.5">{{ formatDateID(ticket.scheduled_date) }}</p>
-          <p v-if="ticket.scheduled_note" class="text-[#5A554E] mt-0.5">Sesi: {{ ticket.scheduled_note }}</p>
+          <p class="font-bold text-sm text-[#59321A] mt-0.5">{{ formatDateID(ticket.scheduled_date) }}</p>
+          <p v-if="ticket.scheduled_note" class="text-[#7D5236] mt-0.5">Sesi: {{ ticket.scheduled_note }}</p>
         </div>
       </div>
 
@@ -305,18 +305,18 @@ const adminWaLink = computed(() => {
         <div v-for="(item, idx) in ticket.items" :key="idx" class="flex justify-between gap-4">
           <span>
             {{ item.quantity }}× {{ item.product_name }}
-            <span v-if="item.bundle_label" class="text-[#5A554E]">({{ item.bundle_label }})</span>
+            <span v-if="item.bundle_label" class="text-[#7D5236]">({{ item.bundle_label }})</span>
           </span>
           <span class="tabular-nums font-bold shrink-0">{{ formatIDR(item.price_each * item.quantity) }}</span>
         </div>
-        <div v-if="ticket.shipping_cost > 0" class="flex justify-between gap-4 text-[#5A554E]">
+        <div v-if="ticket.shipping_cost > 0" class="flex justify-between gap-4 text-[#7D5236]">
           <span>Ongkos Kirim</span>
           <span class="tabular-nums font-bold">{{ formatIDR(ticket.shipping_cost) }}</span>
         </div>
       </div>
 
       <div class="pt-5 flex justify-between items-baseline">
-        <span class="text-xs font-bold uppercase tracking-wider text-[#5A554E]">Total</span>
+        <span class="text-xs font-bold uppercase tracking-wider text-[#7D5236]">Total</span>
         <span class="text-lg font-bold tabular-nums">{{ formatIDR(ticket.total_amount) }}</span>
       </div>
 
@@ -325,13 +325,13 @@ const adminWaLink = computed(() => {
         :href="adminWaLink"
         target="_blank"
         rel="noopener"
-        class="mt-6 w-full inline-flex items-center justify-center gap-2 border border-[#E5DEC9] bg-[#FAF8F5] hover:bg-[#141414] hover:text-white rounded-xl py-3 text-xs font-bold uppercase tracking-wider transition-colors"
+        class="mt-6 w-full inline-flex items-center justify-center gap-2 border border-[#E5DEC9] bg-[#FDF8F2] hover:bg-[#59321A] hover:text-white rounded-xl py-3 text-xs font-bold uppercase tracking-wider transition-colors"
       >
         <MessageCircle :size="15" :stroke-width="2" />
         <span>Hubungi Admin</span>
       </a>
 
-      <p class="mt-4 text-xs text-center text-[#5A554E]">
+      <p class="mt-4 text-xs text-center text-[#7D5236]">
         Simpan atau screenshot halaman ini sebagai bukti pengambilan pesanan.
       </p>
     </div>

@@ -175,7 +175,7 @@ function selectResult(r) {
 
 <template>
   <div class="space-y-3 relative">
-    <p class="text-xs font-medium text-[#5A554E] bg-[#FAF8F5] border border-[#E5DEC9] rounded-xl px-3.5 py-2.5">
+    <p class="text-xs font-medium text-[#7D5236] bg-[#FDF8F2] border border-[#E5DEC9] rounded-xl px-3.5 py-2.5">
       Ketik nama desa/patokan terdekat atau tempel link Google Maps, atau geser langsung pin merah di peta tepat ke lokasi rumahmu.
     </p>
 
@@ -187,13 +187,13 @@ function selectResult(r) {
           placeholder="Cari desa / jalan / tempel link Google Maps..."
           @input="onSearchInput"
           @keydown.enter.prevent="searchLocation"
-          class="flex-1 bg-[#FAF8F5] rounded-xl border border-[#E5DEC9] px-3 py-2 text-xs focus:outline-none focus:border-[#141414]"
+          class="flex-1 bg-[#FDF8F2] rounded-xl border border-[#E5DEC9] px-3 py-2 text-xs focus:outline-none focus:border-[#59321A]"
         />
         <button
           type="button"
           @click="searchLocation"
           :disabled="searching"
-          class="inline-flex items-center gap-1 border border-[#E5DEC9] bg-white rounded-xl px-3 py-2 text-xs font-bold hover:bg-[#FAF8F5]"
+          class="inline-flex items-center gap-1 border border-[#E5DEC9] bg-white rounded-xl px-3 py-2 text-xs font-bold hover:bg-[#FDF8F2]"
         >
           <Loader2 v-if="searching" :size="14" :stroke-width="2" class="animate-spin" />
           <Search v-else :size="14" :stroke-width="2" />
@@ -204,7 +204,7 @@ function selectResult(r) {
         type="button"
         @click="useMyLocation"
         :disabled="locating"
-        class="inline-flex items-center gap-1.5 bg-[#141414] text-white rounded-xl px-3.5 py-2 text-xs font-bold disabled:opacity-60"
+        class="inline-flex items-center gap-1.5 bg-[#59321A] text-white rounded-xl px-3.5 py-2 text-xs font-bold disabled:opacity-60"
       >
         <Loader2 v-if="locating" :size="14" :stroke-width="2" class="animate-spin" />
         <Crosshair v-else :size="14" :stroke-width="2" />
@@ -215,14 +215,14 @@ function selectResult(r) {
     <!-- Dropdown Suggestions -->
     <div
       v-if="searchResults.length > 0"
-      class="bg-white border-2 border-[#141414] rounded-xl divide-y divide-[#E5DEC9] max-h-44 overflow-y-auto text-xs shadow-sm z-20 relative"
+      class="bg-white border-2 border-[#59321A] rounded-xl divide-y divide-[#E5DEC9] max-h-44 overflow-y-auto text-xs shadow-sm z-20 relative"
     >
       <button
         v-for="r in searchResults"
         :key="r.place_id"
         type="button"
         @click="selectResult(r)"
-        class="w-full text-left px-3.5 py-2.5 hover:bg-[#FAF8F5] transition-colors"
+        class="w-full text-left px-3.5 py-2.5 hover:bg-[#FDF8F2] transition-colors"
       >
         {{ r.display_name }}
       </button>
@@ -237,7 +237,7 @@ function selectResult(r) {
 
     <div
       v-if="detectedArea"
-      class="flex items-start gap-2 text-xs text-[#1E1B18] bg-[#FAF8F5] border border-[#E5DEC9] rounded-xl px-3 py-2"
+      class="flex items-start gap-2 text-xs text-[#59321A] bg-[#FDF8F2] border border-[#E5DEC9] rounded-xl px-3 py-2"
     >
       <MapPin :size="14" :stroke-width="2" class="text-red-600 shrink-0 mt-0.5" />
       <span><strong>Titik Terdeteksi:</strong> {{ detectedArea }}</span>

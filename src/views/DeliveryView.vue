@@ -19,7 +19,7 @@ let radiusCircle = null;
 
 const markerIcon = L.divIcon({
   className: 'custom-pin',
-  html: '<div style="width:20px;height:20px;background:#141414;border:3px solid #FAF8F5;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,0.4);"></div>',
+  html: '<div style="width:20px;height:20px;background:#59321A;border:3px solid #FDF8F2;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,0.4);"></div>',
   iconSize: [20, 20],
   iconAnchor: [10, 10]
 });
@@ -47,8 +47,8 @@ onMounted(async () => {
 
   radiusCircle = L.circle([originLat, originLng], {
     radius: maxKm * 1000,
-    color: '#141414',
-    fillColor: '#B8860B',
+    color: '#59321A',
+    fillColor: '#B86B35',
     fillOpacity: 0.08,
     weight: 1.5
   }).addTo(map);
@@ -120,20 +120,20 @@ function selectResult(r) {
 <template>
   <div class="max-w-6xl mx-auto px-4 sm:px-8 py-10 sm:py-14 space-y-10">
     <div>
-      <p class="text-xs font-bold uppercase tracking-wider text-[#5A554E]">
+      <p class="text-xs font-bold uppercase tracking-wider text-[#7D5236]">
         <RouterLink to="/" class="hover:underline">HOME</RouterLink> / DELIVERY
       </p>
       <h1 class="font-display text-3xl sm:text-4xl font-bold mt-2">
         Layanan Antar & Simulasi Ongkir
       </h1>
-      <p class="text-sm text-[#5A554E] mt-2">
+      <p class="text-sm text-[#7D5236] mt-2">
         Cek estimasi jarak dan ongkos kirim dari titik pusat pengiriman kami sebelum memesan.
       </p>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
       <!-- Kartu Aturan Pengiriman & Tarif -->
-      <div class="bg-white border-2 border-[#141414] rounded-2xl p-6 shadow-sm space-y-4">
+      <div class="bg-white border-2 border-[#59321A] rounded-2xl p-6 shadow-sm space-y-4">
         <div class="flex items-center gap-2">
           <Truck :size="20" :stroke-width="2" />
           <h2 class="font-display text-xl font-bold">Aturan Tarif Kurir</h2>
@@ -141,23 +141,23 @@ function selectResult(r) {
 
         <div class="space-y-3 text-xs sm:text-sm divide-y divide-[#E5DEC9]">
           <div class="pt-2 flex justify-between gap-2">
-            <span class="text-[#5A554E]">Jadwal Antar</span>
+            <span class="text-[#7D5236]">Jadwal Antar</span>
             <span class="font-bold text-right">{{ storeConfig.settings.pickup_schedule_text }}</span>
           </div>
           <div class="pt-3 flex justify-between gap-2">
-            <span class="text-[#5A554E]">Tarif Dasar ({{ storeConfig.settings.free_radius_km }} km pertama)</span>
+            <span class="text-[#7D5236]">Tarif Dasar ({{ storeConfig.settings.free_radius_km }} km pertama)</span>
             <span class="font-bold tabular-nums">{{ formatIDR(storeConfig.settings.base_delivery_fee) }}</span>
           </div>
           <div class="pt-3 flex justify-between gap-2">
-            <span class="text-[#5A554E]">Tarif Tambahan</span>
+            <span class="text-[#7D5236]">Tarif Tambahan</span>
             <span class="font-bold tabular-nums">{{ formatIDR(storeConfig.settings.price_per_km) }} / km</span>
           </div>
           <div class="pt-3 flex justify-between gap-2">
-            <span class="text-[#5A554E]">Batas Maksimal</span>
+            <span class="text-[#7D5236]">Batas Maksimal</span>
             <span class="font-bold tabular-nums">{{ storeConfig.settings.max_delivery_km }} km</span>
           </div>
           <div v-if="storeConfig.settings.free_shipping_bundle" class="pt-3">
-            <span class="inline-block bg-[#141414] text-white rounded-lg px-3 py-1 text-xs font-bold">
+            <span class="inline-block bg-[#59321A] text-white rounded-lg px-3 py-1 text-xs font-bold">
               Gratis Ongkir untuk Paket PO Kardus!
             </span>
           </div>
@@ -165,7 +165,7 @@ function selectResult(r) {
       </div>
 
       <!-- Peta Jangkauan & Kalkulator -->
-      <div class="lg:col-span-2 bg-white border-2 border-[#141414] rounded-2xl p-6 shadow-sm space-y-4">
+      <div class="lg:col-span-2 bg-white border-2 border-[#59321A] rounded-2xl p-6 shadow-sm space-y-4">
         <div class="flex flex-wrap gap-2">
           <div class="flex-1 min-w-[200px] flex gap-1.5">
             <input
@@ -173,7 +173,7 @@ function selectResult(r) {
               type="text"
               placeholder="Cari alamat atau patokan..."
               @keydown.enter.prevent="searchLocation"
-              class="flex-1 bg-[#FAF8F5] rounded-xl border border-[#E5DEC9] px-3.5 py-2 text-xs focus:outline-none focus:border-[#141414]"
+              class="flex-1 bg-[#FDF8F2] rounded-xl border border-[#E5DEC9] px-3.5 py-2 text-xs focus:outline-none focus:border-[#59321A]"
             />
             <button
               type="button"
@@ -186,7 +186,7 @@ function selectResult(r) {
           <button
             type="button"
             @click="useMyLocation"
-            class="inline-flex items-center gap-1.5 bg-[#141414] text-white rounded-xl px-4 py-2 text-xs font-bold"
+            class="inline-flex items-center gap-1.5 bg-[#59321A] text-white rounded-xl px-4 py-2 text-xs font-bold"
           >
             <Crosshair :size="14" :stroke-width="2" />
             <span>Cek Lokasi Saya Saat Ini</span>
@@ -202,7 +202,7 @@ function selectResult(r) {
             :key="r.place_id"
             type="button"
             @click="selectResult(r)"
-            class="w-full text-left px-3 py-2 hover:bg-[#FAF8F5]"
+            class="w-full text-left px-3 py-2 hover:bg-[#FDF8F2]"
           >
             {{ r.display_name }}
           </button>
@@ -213,11 +213,11 @@ function selectResult(r) {
         <div ref="mapEl" class="w-full h-72 rounded-2xl border border-[#E5DEC9] overflow-hidden z-0" />
 
         <!-- Hasil Simulasi -->
-        <div class="bg-[#FAF8F5] border border-[#E5DEC9] rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
+        <div class="bg-[#FDF8F2] border border-[#E5DEC9] rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
           <div class="space-y-1">
-            <p class="text-xs text-[#5A554E] font-bold uppercase">
+            <p class="text-xs text-[#7D5236] font-bold uppercase">
               Estimasi Jarak:
-              <span class="text-[#141414] tabular-nums">{{ simulation.distanceKm.toFixed(1) }} km</span>
+              <span class="text-[#59321A] tabular-nums">{{ simulation.distanceKm.toFixed(1) }} km</span>
             </p>
             <p v-if="!simulation.isOutOfRange" class="font-display text-2xl font-bold tabular-nums">
               Estimasi Ongkir: {{ formatIDR(simulation.fee) }}
@@ -233,7 +233,7 @@ function selectResult(r) {
 
           <RouterLink
             to="/"
-            class="inline-flex items-center gap-2 bg-[#141414] text-white rounded-xl px-5 py-3 text-xs font-bold uppercase tracking-wider"
+            class="inline-flex items-center gap-2 bg-[#59321A] text-white rounded-xl px-5 py-3 text-xs font-bold uppercase tracking-wider"
           >
             <span>Mulai Belanja Sekarang</span>
             <ArrowRight :size="15" :stroke-width="2" />

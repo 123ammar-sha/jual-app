@@ -57,19 +57,19 @@ function confirmBundle() {
     >
       <div class="fixed inset-0 bg-black/50 backdrop-blur-[2px]" @click="emit('close')" />
 
-      <div class="relative z-10 w-full sm:max-w-lg bg-white border-2 border-[#1E1B18] rounded-t-2xl sm:rounded-2xl shadow-[4px_4px_0px_#1E1B18] max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="relative z-10 w-full sm:max-w-lg bg-white border-2 border-[#59321A] rounded-t-2xl sm:rounded-2xl shadow-[4px_4px_0px_#59321A] max-h-[90vh] flex flex-col overflow-hidden">
         <!-- Header -->
-        <div class="border-b-2 border-[#1E1B18] px-5 py-4 flex items-center justify-between bg-[#FAF8F5]">
+        <div class="border-b-2 border-[#59321A] px-5 py-4 flex items-center justify-between bg-[#FDF8F2]">
           <div>
-            <span class="text-[11px] font-bold uppercase tracking-wider text-[#5A554E] block">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-[#7D5236] block">
               Mix & Match Paket Kardus
             </span>
-            <h3 class="font-display text-xl font-bold text-[#1E1B18]">{{ bundle.name }}</h3>
+            <h3 class="font-display text-xl font-bold text-[#59321A]">{{ bundle.name }}</h3>
           </div>
           <button
             type="button"
             @click="emit('close')"
-            class="inline-flex items-center gap-1 border-2 border-[#1E1B18] rounded-xl px-2.5 py-1 text-xs font-bold bg-white hover:bg-[#1E1B18] hover:text-white transition-colors"
+            class="inline-flex items-center gap-1 border-2 border-[#59321A] rounded-xl px-2.5 py-1 text-xs font-bold bg-white hover:bg-[#59321A] hover:text-white transition-colors"
           >
             <X :size="14" :stroke-width="2" />
             <span>Tutup</span>
@@ -84,7 +84,7 @@ function confirmBundle() {
             class="py-3.5 flex items-center justify-between gap-4"
           >
             <div class="flex items-center gap-3 min-w-0">
-              <div class="w-12 h-12 rounded-xl border border-[#141414] bg-[#F7F5F0] overflow-hidden shrink-0">
+              <div class="w-12 h-12 rounded-xl border border-[#59321A] bg-[#F7F5F0] overflow-hidden shrink-0">
                 <img
                   v-if="p.image_url"
                   :src="p.image_url"
@@ -93,11 +93,11 @@ function confirmBundle() {
                 />
               </div>
               <div class="min-w-0">
-                <p class="font-display text-base font-bold text-[#1E1B18] truncate">{{ p.name }}</p>
-                <p class="text-xs text-[#5A554E]">{{ p.weight_info }} • OPEN PO</p>
+                <p class="font-display text-base font-bold text-[#59321A] truncate">{{ p.name }}</p>
+                <p class="text-xs text-[#7D5236]">{{ p.weight_info }} • OPEN PO</p>
               </div>
             </div>
-            <div class="inline-flex items-center border-2 border-[#1E1B18] rounded-xl overflow-hidden bg-white">
+            <div class="inline-flex items-center border-2 border-[#59321A] rounded-xl overflow-hidden bg-white">
               <button
                 type="button"
                 @click="adjust(p, -1)"
@@ -118,9 +118,9 @@ function confirmBundle() {
         </div>
 
         <!-- Footer -->
-        <div class="border-t-2 border-[#1E1B18] bg-[#FAF8F5] p-4 space-y-3">
+        <div class="border-t-2 border-[#59321A] bg-[#FDF8F2] p-4 space-y-3">
           <div class="flex items-center justify-between text-xs font-bold">
-            <span class="uppercase tracking-wider text-[#5A554E] tabular-nums">
+            <span class="uppercase tracking-wider text-[#7D5236] tabular-nums">
               Terpilih {{ totalSelected }} / {{ bundle.required_qty }} Pouch
             </span>
             <span class="text-sm tabular-nums">{{ formatIDR(bundle.bundle_price) }}</span>
@@ -129,7 +129,7 @@ function confirmBundle() {
             type="button"
             :disabled="remaining !== 0"
             @click="confirmBundle"
-            class="w-full bg-[#1E1B18] text-white border-2 border-[#1E1B18] rounded-xl py-3.5 text-xs font-bold uppercase tracking-wider disabled:opacity-40 shadow-[3px_3px_0px_#B8860B]"
+            class="w-full bg-[#59321A] text-white border-2 border-[#59321A] rounded-xl py-3.5 text-xs font-bold uppercase tracking-wider disabled:opacity-40 shadow-[3px_3px_0px_#B86B35]"
           >
             {{ remaining === 0 ? 'Simpan Paket ke Keranjang' : `Pilih ${remaining} Pouch Lagi` }}
           </button>

@@ -523,7 +523,7 @@ async function deletePickup(id) {
 </script>
 
 <template>
-  <div class="min-h-screen bg-[#FAF8F5] bg-doodle-sticky text-[#1E1B18]">
+  <div class="min-h-screen bg-[#FDF8F2] bg-doodle-sticky text-[#59321A]">
     <!-- Login Screen -->
     <div v-if="!isLoggedIn" class="min-h-screen flex items-center justify-center px-4">
       <form
@@ -532,21 +532,21 @@ async function deletePickup(id) {
       >
         <div class="text-center">
           <p class="font-display text-3xl font-bold tracking-wide">{{ BRAND_NAME }}</p>
-          <p class="text-xs font-bold uppercase tracking-wider text-[#5A554E] mt-1">Admin Panel</p>
+          <p class="text-xs font-bold uppercase tracking-wider text-[#7D5236] mt-1">Admin Panel</p>
         </div>
         <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-[#5A554E] mb-1.5">
+          <label class="block text-xs font-bold uppercase tracking-wider text-[#7D5236] mb-1.5">
             Username
           </label>
           <input
             v-model="usernameInput"
             type="text"
             required
-            class="w-full bg-[#FAF8F5] rounded-xl border border-[#E5DEC9] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#1E1B18] focus:bg-white"
+            class="w-full bg-[#FDF8F2] rounded-xl border border-[#E5DEC9] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#59321A] focus:bg-white"
           />
         </div>
         <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-[#5A554E] mb-1.5">
+          <label class="block text-xs font-bold uppercase tracking-wider text-[#7D5236] mb-1.5">
             Password
           </label>
           <input
@@ -554,13 +554,13 @@ async function deletePickup(id) {
             type="password"
             required
             placeholder="Masukkan password"
-            class="w-full bg-[#FAF8F5] rounded-xl border border-[#E5DEC9] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#1E1B18] focus:bg-white"
+            class="w-full bg-[#FDF8F2] rounded-xl border border-[#E5DEC9] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#59321A] focus:bg-white"
           />
         </div>
         <p v-if="loginError" class="text-xs font-bold text-red-700">{{ loginError }}</p>
         <button
           type="submit"
-          class="w-full bg-[#1E1B18] text-white rounded-xl py-3 text-xs font-bold uppercase tracking-wider shadow-sm"
+          class="w-full bg-[#59321A] text-white rounded-xl py-3 text-xs font-bold uppercase tracking-wider shadow-sm"
         >
           Masuk
         </button>
@@ -573,21 +573,21 @@ async function deletePickup(id) {
       <div class="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-[#E5DEC9]">
         <div>
           <p class="font-display text-2xl sm:text-3xl font-bold tracking-wide">{{ BRAND_NAME }} ADMIN</p>
-          <p class="text-xs font-bold uppercase tracking-wider text-[#5A554E]">
+          <p class="text-xs font-bold uppercase tracking-wider text-[#7D5236]">
             Operational Dashboard
           </p>
         </div>
         <div class="flex items-center gap-3">
           <RouterLink
             to="/"
-            class="border border-[#E5DEC9] rounded-xl px-4 py-2 text-xs font-bold bg-white hover:bg-[#FAF8F5]"
+            class="border border-[#E5DEC9] rounded-xl px-4 py-2 text-xs font-bold bg-white hover:bg-[#FDF8F2]"
           >
             Lihat Toko
           </RouterLink>
           <button
             type="button"
             @click="logout"
-            class="bg-[#1E1B18] text-white rounded-xl px-4 py-2 text-xs font-bold"
+            class="bg-[#59321A] text-white rounded-xl px-4 py-2 text-xs font-bold"
           >
             Keluar
           </button>
@@ -609,8 +609,8 @@ async function deletePickup(id) {
           :class="[
             'px-4 py-2.5 text-xs font-bold uppercase tracking-wider border rounded-xl transition-colors whitespace-nowrap',
             activeTab === t.k
-              ? 'bg-[#1E1B18] text-white border-[#1E1B18]'
-              : 'bg-white border-[#E5DEC9] text-[#1E1B18]'
+              ? 'bg-[#59321A] text-white border-[#59321A]'
+              : 'bg-white border-[#E5DEC9] text-[#59321A]'
           ]"
         >
           {{ t.l }}
@@ -622,7 +622,7 @@ async function deletePickup(id) {
         <!-- Omzet Cards -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
           <div class="bg-white border border-[#E5DEC9] rounded-2xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
-            <p class="text-xs font-bold uppercase tracking-wider text-[#5A554E]">
+            <p class="text-xs font-bold uppercase tracking-wider text-[#7D5236]">
               Pemasukan Online (Midtrans Paid)
             </p>
             <p class="font-display text-3xl font-bold mt-2 tabular-nums">
@@ -630,7 +630,7 @@ async function deletePickup(id) {
             </p>
           </div>
           <div class="bg-white border border-[#E5DEC9] rounded-2xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
-            <p class="text-xs font-bold uppercase tracking-wider text-[#5A554E]">
+            <p class="text-xs font-bold uppercase tracking-wider text-[#7D5236]">
               Uang Tunai Diterima (Cash Paid)
             </p>
             <p class="font-display text-3xl font-bold mt-2 tabular-nums">
@@ -647,7 +647,7 @@ async function deletePickup(id) {
               @click="setSummaryDate(getTomorrowDateStr())"
               :class="[
                 'px-3.5 py-2 rounded-xl border text-xs font-bold',
-                summaryDate === getTomorrowDateStr() ? 'bg-[#141414] text-white border-[#141414]' : 'bg-[#FAF8F5] border-[#E5DEC9]'
+                summaryDate === getTomorrowDateStr() ? 'bg-[#59321A] text-white border-[#59321A]' : 'bg-[#FDF8F2] border-[#E5DEC9]'
               ]"
             >
               Besok (H+1)
@@ -657,7 +657,7 @@ async function deletePickup(id) {
               @click="setSummaryDate(getTodayDateStr())"
               :class="[
                 'px-3.5 py-2 rounded-xl border text-xs font-bold',
-                summaryDate === getTodayDateStr() ? 'bg-[#141414] text-white border-[#141414]' : 'bg-[#FAF8F5] border-[#E5DEC9]'
+                summaryDate === getTodayDateStr() ? 'bg-[#59321A] text-white border-[#59321A]' : 'bg-[#FDF8F2] border-[#E5DEC9]'
               ]"
             >
               Hari Ini
@@ -666,14 +666,14 @@ async function deletePickup(id) {
               type="date"
               :value="summaryDate === 'all' ? '' : summaryDate"
               @change="(e) => e.target.value && setSummaryDate(e.target.value)"
-              class="border border-[#E5DEC9] rounded-xl px-3 py-1.5 text-xs font-bold bg-[#FAF8F5]"
+              class="border border-[#E5DEC9] rounded-xl px-3 py-1.5 text-xs font-bold bg-[#FDF8F2]"
             />
             <button
               type="button"
               @click="setSummaryDate('all')"
               :class="[
                 'px-3.5 py-2 rounded-xl border text-xs font-bold',
-                summaryDate === 'all' ? 'bg-[#141414] text-white border-[#141414]' : 'bg-[#FAF8F5] border-[#E5DEC9]'
+                summaryDate === 'all' ? 'bg-[#59321A] text-white border-[#59321A]' : 'bg-[#FDF8F2] border-[#E5DEC9]'
               ]"
             >
               Semua Aktif
@@ -683,7 +683,7 @@ async function deletePickup(id) {
           <button
             type="button"
             @click="copyRecapToWa"
-            class="inline-flex items-center gap-2 bg-[#141414] text-white rounded-xl px-5 py-2.5 text-xs font-bold uppercase tracking-wider"
+            class="inline-flex items-center gap-2 bg-[#59321A] text-white rounded-xl px-5 py-2.5 text-xs font-bold uppercase tracking-wider"
           >
             <Check v-if="copiedRecap" :size="15" :stroke-width="2" />
             <Copy v-else :size="15" :stroke-width="2" />
@@ -695,9 +695,9 @@ async function deletePickup(id) {
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <!-- Kartu A: Pesanan Satuan -->
           <div class="bg-white border border-[#E5DEC9] rounded-2xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)] flex flex-col">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-[#B8860B]">Kartu A</p>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-[#B86B35]">Kartu A</p>
             <h2 class="font-display text-xl font-bold mt-0.5 mb-4">Pesanan Satuan (Eceran)</h2>
-            <div v-if="summary.retail_items.length === 0" class="text-xs text-[#5A554E] py-4">
+            <div v-if="summary.retail_items.length === 0" class="text-xs text-[#7D5236] py-4">
               Tidak ada pesanan satuan.
             </div>
             <div v-else class="divide-y divide-[#E5DEC9] flex-1">
@@ -716,22 +716,22 @@ async function deletePickup(id) {
 
           <!-- Kartu B: Paket PO Kardus -->
           <div class="bg-white border border-[#E5DEC9] rounded-2xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)] flex flex-col">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-[#B8860B]">Kartu B</p>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-[#B86B35]">Kartu B</p>
             <h2 class="font-display text-xl font-bold mt-0.5 mb-4">Paket PO Kardus (Partai)</h2>
-            <div v-if="summary.bundle_boxes.length === 0" class="text-xs text-[#5A554E] py-4">
+            <div v-if="summary.bundle_boxes.length === 0" class="text-xs text-[#7D5236] py-4">
               Tidak ada pesanan paket kardus.
             </div>
             <div v-else class="space-y-3 flex-1">
               <div
                 v-for="(box, idx) in summary.bundle_boxes"
                 :key="idx"
-                class="bg-[#FAF8F5] border border-[#E5DEC9] rounded-xl p-3 text-xs space-y-1"
+                class="bg-[#FDF8F2] border border-[#E5DEC9] rounded-xl p-3 text-xs space-y-1"
               >
-                <p class="font-bold text-[#141414]">
+                <p class="font-bold text-[#59321A]">
                   {{ idx + 1 }}. {{ box.bundle_name }}
-                  <span class="text-[#5A554E] font-normal">({{ box.order_code }} - {{ box.customer_name }})</span>
+                  <span class="text-[#7D5236] font-normal">({{ box.order_code }} - {{ box.customer_name }})</span>
                 </p>
-                <div v-for="it in box.items" :key="it.variant_name" class="pl-3 text-[#5A554E] tabular-nums">
+                <div v-for="it in box.items" :key="it.variant_name" class="pl-3 text-[#7D5236] tabular-nums">
                   • {{ it.variant_name }}: {{ it.qty }} pouch
                 </div>
               </div>
@@ -743,10 +743,10 @@ async function deletePickup(id) {
           </div>
 
           <!-- Kartu C: Total Keseluruhan Ambil Pabrik -->
-          <div class="bg-white border-2 border-[#141414] rounded-2xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)] flex flex-col">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-[#B8860B]">Kartu C</p>
+          <div class="bg-white border-2 border-[#59321A] rounded-2xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)] flex flex-col">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-[#B86B35]">Kartu C</p>
             <h2 class="font-display text-xl font-bold mt-0.5 mb-4">Total Keseluruhan Pabrik</h2>
-            <div v-if="summary.grand_total_by_variant.length === 0" class="text-xs text-[#5A554E] py-4">
+            <div v-if="summary.grand_total_by_variant.length === 0" class="text-xs text-[#7D5236] py-4">
               Belum ada rekap untuk tanggal ini.
             </div>
             <div v-else class="divide-y divide-[#E5DEC9] flex-1">
@@ -755,7 +755,7 @@ async function deletePickup(id) {
                 <span class="font-bold tabular-nums">{{ g.total_qty }} pouch</span>
               </div>
             </div>
-            <div class="pt-3 mt-4 border-t-2 border-[#141414] flex justify-between text-sm font-bold">
+            <div class="pt-3 mt-4 border-t-2 border-[#59321A] flex justify-between text-sm font-bold">
               <span>GRAND TOTAL</span>
               <span class="tabular-nums">{{ summary.total_pouches }} pouch (+ {{ summary.total_boxes }} kardus)</span>
             </div>
@@ -766,7 +766,7 @@ async function deletePickup(id) {
       <!-- TAB 2: Pesanan & WA Sender -->
       <div v-if="activeTab === 'orders'" class="py-8 space-y-6">
         <div class="bg-white border border-[#E5DEC9] rounded-2xl p-5 space-y-4 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
-          <p class="text-xs font-bold uppercase tracking-wider text-[#5A554E]">
+          <p class="text-xs font-bold uppercase tracking-wider text-[#7D5236]">
             Verifikasi Pickup QR & Auto-Purge
           </p>
           <div class="flex flex-wrap gap-3">
@@ -774,7 +774,7 @@ async function deletePickup(id) {
               v-model="manualOrderCode"
               type="text"
               placeholder="Kode Order (misal: NB-261210-A1B2C3)"
-              class="flex-1 min-w-[200px] border border-[#E5DEC9] rounded-xl px-3.5 py-2.5 text-sm bg-[#FAF8F5] focus:outline-none focus:border-[#1E1B18] focus:bg-white"
+              class="flex-1 min-w-[200px] border border-[#E5DEC9] rounded-xl px-3.5 py-2.5 text-sm bg-[#FDF8F2] focus:outline-none focus:border-[#59321A] focus:bg-white"
             />
             <button
               type="button"
@@ -786,7 +786,7 @@ async function deletePickup(id) {
             <button
               type="button"
               @click="completeOrder(manualOrderCode)"
-              class="bg-[#1E1B18] text-white rounded-xl px-5 py-2.5 text-xs font-bold uppercase tracking-wider"
+              class="bg-[#59321A] text-white rounded-xl px-5 py-2.5 text-xs font-bold uppercase tracking-wider"
             >
               Terima Tunai / Selesaikan
             </button>
@@ -807,7 +807,7 @@ async function deletePickup(id) {
             @click="orderFilter = f.k"
             :class="[
               'px-4 py-2 text-xs font-bold rounded-xl border',
-              orderFilter === f.k ? 'bg-[#1E1B18] text-white border-[#1E1B18]' : 'bg-white border-[#E5DEC9]'
+              orderFilter === f.k ? 'bg-[#59321A] text-white border-[#59321A]' : 'bg-white border-[#E5DEC9]'
             ]"
           >
             {{ f.l }}
@@ -823,28 +823,28 @@ async function deletePickup(id) {
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5DEC9] pb-3">
               <div>
                 <span class="font-bold text-sm tracking-wider tabular-nums">{{ o.order_code }}</span>
-                <span class="text-xs text-[#5A554E] ml-3">{{ o.customer_name }} ({{ o.customer_wa }})</span>
+                <span class="text-xs text-[#7D5236] ml-3">{{ o.customer_name }} ({{ o.customer_wa }})</span>
               </div>
               <div class="flex gap-2 text-[11px] font-bold uppercase">
                 <span class="border border-[#E5DEC9] rounded-xl px-2.5 py-0.5">{{ o.payment_method }} · {{ o.payment_status }}</span>
-                <span class="bg-[#FAF8F5] border border-[#E5DEC9] rounded-xl px-2.5 py-0.5">{{ o.order_status }}</span>
+                <span class="bg-[#FDF8F2] border border-[#E5DEC9] rounded-xl px-2.5 py-0.5">{{ o.order_status }}</span>
               </div>
             </div>
 
-            <div class="text-xs text-[#5A554E] space-y-1">
+            <div class="text-xs text-[#7D5236] space-y-1">
               <div v-for="(it, idx) in o.items" :key="idx">
                 {{ it.quantity }}× {{ it.product_name }}
                 <span v-if="it.bundle_label">({{ it.bundle_label }})</span>
               </div>
-              <p class="font-bold text-[#1E1B18] pt-1 tabular-nums">
+              <p class="font-bold text-[#59321A] pt-1 tabular-nums">
                 Total: {{ formatIDR(o.total_amount) }} · {{ o.delivery_method }}
                 <span v-if="o.pickup_location_name"> ({{ o.pickup_location_name }})</span>
                 <span v-if="o.address && o.address !== 'DELETED'"> — {{ o.address }}</span>
               </p>
-              <p v-if="o.scheduled_date" class="inline-flex items-center gap-1.5 bg-[#FAF8F5] border border-[#E5DEC9] rounded-lg px-2.5 py-1 text-[11px] font-bold text-[#141414]">
-                <Calendar :size="12" :stroke-width="2" class="text-[#B8860B]" />
+              <p v-if="o.scheduled_date" class="inline-flex items-center gap-1.5 bg-[#FDF8F2] border border-[#E5DEC9] rounded-lg px-2.5 py-1 text-[11px] font-bold text-[#59321A]">
+                <Calendar :size="12" :stroke-width="2" class="text-[#B86B35]" />
                 <span>{{ formatDateID(o.scheduled_date) }}</span>
-                <span v-if="o.scheduled_note" class="text-[#5A554E]">· {{ o.scheduled_note }}</span>
+                <span v-if="o.scheduled_note" class="text-[#7D5236]">· {{ o.scheduled_note }}</span>
               </p>
             </div>
 
@@ -874,7 +874,7 @@ async function deletePickup(id) {
                 v-if="o.order_status === 'PENDING_CONFIRMATION'"
                 type="button"
                 @click="approveCash(o.id)"
-                class="bg-[#1E1B18] text-white rounded-xl px-4 py-2 text-xs font-bold"
+                class="bg-[#59321A] text-white rounded-xl px-4 py-2 text-xs font-bold"
               >
                 Setujui Pesanan Cash
               </button>
@@ -882,7 +882,7 @@ async function deletePickup(id) {
                 v-if="o.delivery_method === 'DELIVERY' && o.delivery_lat != null && o.delivery_lng != null"
                 type="button"
                 @click="mapOrder = o"
-                class="inline-flex items-center gap-1.5 border border-[#E5DEC9] rounded-xl px-4 py-2 text-xs font-bold bg-[#FAF8F5] hover:bg-white"
+                class="inline-flex items-center gap-1.5 border border-[#E5DEC9] rounded-xl px-4 py-2 text-xs font-bold bg-[#FDF8F2] hover:bg-white"
               >
                 <MapPin :size="13" :stroke-width="2" />
                 <span>Lihat Lokasi Pengiriman</span>
@@ -891,7 +891,7 @@ async function deletePickup(id) {
                 v-if="o.customer_wa !== 'DELETED'"
                 type="button"
                 @click="sendWaReceipt(o)"
-                class="border border-[#E5DEC9] rounded-xl px-4 py-2 text-xs font-bold bg-white hover:bg-[#FAF8F5]"
+                class="border border-[#E5DEC9] rounded-xl px-4 py-2 text-xs font-bold bg-white hover:bg-[#FDF8F2]"
               >
                 {{ o.wa_sent ? 'Kirim Ulang Nota WA' : 'Kirim Nota & QR ke WA' }}
               </button>
@@ -901,7 +901,7 @@ async function deletePickup(id) {
                 :disabled="!isOrderReady(o.order_code)"
                 @click="completeOrder(o.order_code)"
                 :title="!isOrderReady(o.order_code) ? 'Aktifkan status Barang Siap terlebih dahulu' : ''"
-                class="border border-[#E5DEC9] rounded-xl px-4 py-2 text-xs font-bold bg-white hover:bg-[#FAF8F5] disabled:opacity-40 disabled:cursor-not-allowed"
+                class="border border-[#E5DEC9] rounded-xl px-4 py-2 text-xs font-bold bg-white hover:bg-[#FDF8F2] disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 Selesaikan & Hapus Data Kontak
               </button>
@@ -922,12 +922,12 @@ async function deletePickup(id) {
           <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 class="font-display text-2xl font-bold">Daftar Produk (Varian Rasa)</h2>
-              <p class="text-xs text-[#5A554E]">Kelola varian rasa dan status Open/Tutup PO.</p>
+              <p class="text-xs text-[#7D5236]">Kelola varian rasa dan status Open/Tutup PO.</p>
             </div>
             <button
               type="button"
               @click="openNewProductModal"
-              class="inline-flex items-center gap-2 bg-[#1E1B18] text-white rounded-xl px-5 py-2.5 text-xs font-bold uppercase tracking-wider shadow-sm"
+              class="inline-flex items-center gap-2 bg-[#59321A] text-white rounded-xl px-5 py-2.5 text-xs font-bold uppercase tracking-wider shadow-sm"
             >
               <Plus :size="16" :stroke-width="2" />
               <span>Tambah Produk Baru</span>
@@ -935,7 +935,7 @@ async function deletePickup(id) {
           </div>
 
           <div class="bg-white border border-[#E5DEC9] rounded-2xl overflow-hidden shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
-            <div v-if="products.length === 0" class="p-8 text-center text-sm text-[#5A554E]">
+            <div v-if="products.length === 0" class="p-8 text-center text-sm text-[#7D5236]">
               Belum ada produk.
             </div>
             <div v-else class="divide-y divide-[#E5DEC9]">
@@ -950,7 +950,7 @@ async function deletePickup(id) {
                   </div>
                   <div class="min-w-0">
                     <p class="font-display text-lg font-bold truncate">{{ p.name }}</p>
-                    <p class="text-xs text-[#5A554E] tabular-nums">
+                    <p class="text-xs text-[#7D5236] tabular-nums">
                       {{ formatIDR(p.price) }} · {{ p.weight_info }}
                     </p>
                   </div>
@@ -963,8 +963,8 @@ async function deletePickup(id) {
                     :class="[
                       'px-3 py-1.5 rounded-xl border text-xs font-bold',
                       p.is_active
-                        ? 'bg-[#1E1B18] text-white border-[#1E1B18]'
-                        : 'bg-[#FAF8F5] text-[#5A554E] border-[#E5DEC9]'
+                        ? 'bg-[#59321A] text-white border-[#59321A]'
+                        : 'bg-[#FDF8F2] text-[#7D5236] border-[#E5DEC9]'
                     ]"
                   >
                     {{ p.is_active ? 'OPEN PO' : 'TUTUP PO' }}
@@ -972,7 +972,7 @@ async function deletePickup(id) {
                   <button
                     type="button"
                     @click="openEditProductModal(p)"
-                    class="inline-flex items-center gap-1 border border-[#E5DEC9] rounded-xl px-3 py-1.5 text-xs font-bold bg-white hover:bg-[#FAF8F5]"
+                    class="inline-flex items-center gap-1 border border-[#E5DEC9] rounded-xl px-3 py-1.5 text-xs font-bold bg-white hover:bg-[#FDF8F2]"
                   >
                     <Pencil :size="13" :stroke-width="2" />
                     <span>Edit</span>
@@ -995,12 +995,12 @@ async function deletePickup(id) {
           <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 class="font-display text-2xl font-bold">Opsi Paket PO Kardus</h2>
-              <p class="text-xs text-[#5A554E]">Atur kapasitas pouch dan harga paket kardus.</p>
+              <p class="text-xs text-[#7D5236]">Atur kapasitas pouch dan harga paket kardus.</p>
             </div>
             <button
               type="button"
               @click="openNewBundleModal"
-              class="inline-flex items-center gap-2 bg-[#1E1B18] text-white rounded-xl px-5 py-2.5 text-xs font-bold uppercase tracking-wider shadow-sm"
+              class="inline-flex items-center gap-2 bg-[#59321A] text-white rounded-xl px-5 py-2.5 text-xs font-bold uppercase tracking-wider shadow-sm"
             >
               <Plus :size="16" :stroke-width="2" />
               <span>Tambah Paket Kardus</span>
@@ -1008,7 +1008,7 @@ async function deletePickup(id) {
           </div>
 
           <div class="bg-white border border-[#E5DEC9] rounded-2xl overflow-hidden shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
-            <div v-if="bundles.length === 0" class="p-8 text-center text-sm text-[#5A554E]">
+            <div v-if="bundles.length === 0" class="p-8 text-center text-sm text-[#7D5236]">
               Belum ada paket kardus.
             </div>
             <div v-else class="divide-y divide-[#E5DEC9]">
@@ -1019,7 +1019,7 @@ async function deletePickup(id) {
               >
                 <div>
                   <p class="font-display text-lg font-bold">{{ b.name }}</p>
-                  <p class="text-xs text-[#5A554E] tabular-nums">
+                  <p class="text-xs text-[#7D5236] tabular-nums">
                     Kapasitas {{ b.required_qty }} pouch · {{ formatIDR(b.bundle_price) }}
                   </p>
                 </div>
@@ -1027,7 +1027,7 @@ async function deletePickup(id) {
                   <button
                     type="button"
                     @click="openEditBundleModal(b)"
-                    class="inline-flex items-center gap-1 border border-[#E5DEC9] rounded-xl px-3 py-1.5 text-xs font-bold bg-white hover:bg-[#FAF8F5]"
+                    class="inline-flex items-center gap-1 border border-[#E5DEC9] rounded-xl px-3 py-1.5 text-xs font-bold bg-white hover:bg-[#FDF8F2]"
                   >
                     <Pencil :size="13" :stroke-width="2" />
                     <span>Edit</span>
@@ -1057,10 +1057,10 @@ async function deletePickup(id) {
           <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[#E5DEC9] pb-4">
             <div>
               <h2 class="font-display text-2xl font-bold">Jadwal PO & WhatsApp Admin</h2>
-              <p class="text-xs text-[#5A554E]">Perubahan langsung tampil di halaman katalog pelanggan.</p>
+              <p class="text-xs text-[#7D5236]">Perubahan langsung tampil di halaman katalog pelanggan.</p>
             </div>
             <label class="inline-flex items-center gap-2 cursor-pointer">
-              <input v-model="settingsForm.is_po_open" type="checkbox" class="w-4 h-4 accent-[#1E1B18]" />
+              <input v-model="settingsForm.is_po_open" type="checkbox" class="w-4 h-4 accent-[#59321A]" />
               <span class="text-xs font-bold uppercase">
                 {{ settingsForm.is_po_open ? 'PO DIBUKA' : 'PO DITUTUP' }}
               </span>
@@ -1070,19 +1070,19 @@ async function deletePickup(id) {
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
             <div>
               <label class="block text-xs font-bold uppercase mb-1">Nomor WA Admin</label>
-              <input v-model="settingsForm.admin_wa" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+              <input v-model="settingsForm.admin_wa" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
             </div>
             <div>
               <label class="block text-xs font-bold uppercase mb-1">Jam Cut-Off Harian (0–23)</label>
-              <input v-model.number="settingsForm.cutoff_hour" type="number" min="0" max="23" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+              <input v-model.number="settingsForm.cutoff_hour" type="number" min="0" max="23" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
             </div>
             <div>
               <label class="block text-xs font-bold uppercase mb-1">Teks Pengumuman PO</label>
-              <input v-model="settingsForm.po_schedule_text" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+              <input v-model="settingsForm.po_schedule_text" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
             </div>
             <div>
               <label class="block text-xs font-bold uppercase mb-1">Jam Layanan Pickup/Antar</label>
-              <input v-model="settingsForm.pickup_schedule_text" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+              <input v-model="settingsForm.pickup_schedule_text" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
             </div>
           </div>
 
@@ -1091,10 +1091,10 @@ async function deletePickup(id) {
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 class="font-display text-lg font-bold">Jadwal Buka/Tutup Otomatis Harian</h3>
-                <p class="text-xs text-[#5A554E]">PO otomatis tutup di luar jam operasional WIB.</p>
+                <p class="text-xs text-[#7D5236]">PO otomatis tutup di luar jam operasional WIB.</p>
               </div>
               <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-bold">
-                <input v-model="settingsForm.auto_schedule_enabled" type="checkbox" class="w-4 h-4 accent-[#1E1B18]" />
+                <input v-model="settingsForm.auto_schedule_enabled" type="checkbox" class="w-4 h-4 accent-[#59321A]" />
                 <span>Aktifkan Jadwal Otomatis</span>
               </label>
             </div>
@@ -1102,11 +1102,11 @@ async function deletePickup(id) {
             <div class="grid grid-cols-2 gap-3 max-w-md">
               <div>
                 <label class="block text-xs font-bold uppercase mb-1">Jam Buka PO (WIB)</label>
-                <input v-model="settingsForm.po_open_time" type="time" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+                <input v-model="settingsForm.po_open_time" type="time" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
               </div>
               <div>
                 <label class="block text-xs font-bold uppercase mb-1">Jam Tutup Otomatis (WIB)</label>
-                <input v-model="settingsForm.po_close_time" type="time" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+                <input v-model="settingsForm.po_close_time" type="time" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
               </div>
             </div>
 
@@ -1116,7 +1116,7 @@ async function deletePickup(id) {
                 <span
                   v-for="(slot, idx) in settingsForm.time_slots"
                   :key="idx"
-                  class="inline-flex items-center gap-2 bg-[#FAF8F5] border border-[#E5DEC9] rounded-xl px-3 py-1.5 text-xs font-bold"
+                  class="inline-flex items-center gap-2 bg-[#FDF8F2] border border-[#E5DEC9] rounded-xl px-3 py-1.5 text-xs font-bold"
                 >
                   <span>{{ slot }}</span>
                   <button type="button" @click="removeTimeSlot(idx)" class="text-red-700 hover:text-red-900">×</button>
@@ -1128,12 +1128,12 @@ async function deletePickup(id) {
                   type="text"
                   placeholder="Misal: Sore (15.00–18.00)"
                   @keydown.enter.prevent="addTimeSlot"
-                  class="flex-1 border border-[#E5DEC9] rounded-xl px-3 py-2 text-xs bg-[#FAF8F5]"
+                  class="flex-1 border border-[#E5DEC9] rounded-xl px-3 py-2 text-xs bg-[#FDF8F2]"
                 />
                 <button
                   type="button"
                   @click="addTimeSlot"
-                  class="bg-[#141414] text-white rounded-xl px-4 py-2 text-xs font-bold"
+                  class="bg-[#59321A] text-white rounded-xl px-4 py-2 text-xs font-bold"
                 >
                   + Tambah Sesi
                 </button>
@@ -1146,7 +1146,7 @@ async function deletePickup(id) {
             <input
               v-model="settingsForm.marquee_text"
               placeholder="Contoh: BRONIS KERING RENYAH • OPEN PO SETIAP SENIN–RABU"
-              class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]"
+              class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]"
             />
           </div>
 
@@ -1154,7 +1154,7 @@ async function deletePickup(id) {
           <div class="border-t border-[#E5DEC9] pt-5 space-y-4 text-sm">
             <div>
               <h3 class="font-display text-xl font-bold">Pengaturan Titik Awal & Tarif Ongkir</h3>
-              <p class="text-xs text-[#5A554E]">Titik pusat kurir dan rumus perhitungan jarak otomatis.</p>
+              <p class="text-xs text-[#7D5236]">Titik pusat kurir dan rumus perhitungan jarak otomatis.</p>
             </div>
 
             <MapPicker
@@ -1166,24 +1166,24 @@ async function deletePickup(id) {
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div>
                 <label class="block text-xs font-bold uppercase mb-1">Tarif Dasar (Rp)</label>
-                <input v-model.number="settingsForm.base_delivery_fee" type="number" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+                <input v-model.number="settingsForm.base_delivery_fee" type="number" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
               </div>
               <div>
                 <label class="block text-xs font-bold uppercase mb-1">Jarak Dasar (km)</label>
-                <input v-model.number="settingsForm.free_radius_km" type="number" step="0.5" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+                <input v-model.number="settingsForm.free_radius_km" type="number" step="0.5" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
               </div>
               <div>
                 <label class="block text-xs font-bold uppercase mb-1">Tarif / km (Rp)</label>
-                <input v-model.number="settingsForm.price_per_km" type="number" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+                <input v-model.number="settingsForm.price_per_km" type="number" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
               </div>
               <div>
                 <label class="block text-xs font-bold uppercase mb-1">Maks Jarak (km)</label>
-                <input v-model.number="settingsForm.max_delivery_km" type="number" step="0.5" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+                <input v-model.number="settingsForm.max_delivery_km" type="number" step="0.5" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
               </div>
             </div>
 
             <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-bold">
-              <input v-model="settingsForm.free_shipping_bundle" type="checkbox" class="w-4 h-4 accent-[#1E1B18]" />
+              <input v-model="settingsForm.free_shipping_bundle" type="checkbox" class="w-4 h-4 accent-[#59321A]" />
               <span>Gratis Ongkir Khusus Pembelian Paket PO Kardus</span>
             </label>
           </div>
@@ -1191,7 +1191,7 @@ async function deletePickup(id) {
           <div class="flex items-center gap-4">
             <button
               type="submit"
-              class="bg-[#1E1B18] text-white rounded-xl px-6 py-3 text-xs font-bold uppercase tracking-wider"
+              class="bg-[#59321A] text-white rounded-xl px-6 py-3 text-xs font-bold uppercase tracking-wider"
             >
               Simpan Pengaturan
             </button>
@@ -1204,12 +1204,12 @@ async function deletePickup(id) {
           <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 class="font-display text-2xl font-bold">Lokasi Pickup / Store Offline</h2>
-              <p class="text-xs text-[#5A554E]">Titik pengambilan yang dipilih pembeli saat checkout Pickup.</p>
+              <p class="text-xs text-[#7D5236]">Titik pengambilan yang dipilih pembeli saat checkout Pickup.</p>
             </div>
             <button
               type="button"
               @click="openNewPickupModal"
-              class="inline-flex items-center gap-2 bg-[#1E1B18] text-white rounded-xl px-5 py-2.5 text-xs font-bold uppercase tracking-wider"
+              class="inline-flex items-center gap-2 bg-[#59321A] text-white rounded-xl px-5 py-2.5 text-xs font-bold uppercase tracking-wider"
             >
               <Plus :size="16" :stroke-width="2" />
               <span>Tambah Lokasi</span>
@@ -1217,7 +1217,7 @@ async function deletePickup(id) {
           </div>
 
           <div class="bg-white border border-[#E5DEC9] rounded-2xl overflow-hidden shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
-            <div v-if="pickupLocations.length === 0" class="p-8 text-center text-sm text-[#5A554E]">
+            <div v-if="pickupLocations.length === 0" class="p-8 text-center text-sm text-[#7D5236]">
               Belum ada lokasi pickup.
             </div>
             <div v-else class="divide-y divide-[#E5DEC9]">
@@ -1228,7 +1228,7 @@ async function deletePickup(id) {
               >
                 <div>
                   <p class="font-display text-lg font-bold">{{ loc.name }}</p>
-                  <p class="text-xs text-[#5A554E]">{{ loc.address_detail }} · {{ loc.operational_hours }}</p>
+                  <p class="text-xs text-[#7D5236]">{{ loc.address_detail }} · {{ loc.operational_hours }}</p>
                 </div>
                 <div class="flex items-center gap-2">
                   <button
@@ -1262,7 +1262,7 @@ async function deletePickup(id) {
       <div v-if="showProductModal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div class="fixed inset-0 bg-black/45 backdrop-blur-[2px]" @click="showProductModal = false" />
         <div class="relative z-10 w-full max-w-lg bg-white border border-[#E5DEC9] rounded-2xl shadow-sm overflow-hidden max-h-[90vh] flex flex-col">
-          <div class="px-5 py-4 border-b border-[#E5DEC9] bg-[#FAF8F5] flex items-center justify-between">
+          <div class="px-5 py-4 border-b border-[#E5DEC9] bg-[#FDF8F2] flex items-center justify-between">
             <h3 class="font-display text-xl font-bold">
               {{ prodForm.id ? 'Edit Produk' : 'Tambah Produk Baru' }}
             </h3>
@@ -1274,56 +1274,56 @@ async function deletePickup(id) {
           <form @submit.prevent="saveProduct" class="p-5 space-y-4 overflow-y-auto text-sm">
             <div>
               <label class="block text-xs font-bold uppercase mb-1">Nama Varian</label>
-              <input v-model="prodForm.name" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+              <input v-model="prodForm.name" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
             </div>
             <div>
               <label class="block text-xs font-bold uppercase mb-1">Deskripsi</label>
-              <textarea v-model="prodForm.description" required rows="2" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+              <textarea v-model="prodForm.description" required rows="2" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
             </div>
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="block text-xs font-bold uppercase mb-1">Berat</label>
-                <input v-model="prodForm.weight_info" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+                <input v-model="prodForm.weight_info" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
               </div>
               <div>
                 <label class="block text-xs font-bold uppercase mb-1">Harga (Rp)</label>
-                <input v-model.number="prodForm.price" type="number" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+                <input v-model.number="prodForm.price" type="number" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
               </div>
             </div>
             <div>
               <label class="block text-xs font-bold uppercase mb-1">1. Gambar Katalog (Kotak/Utama)</label>
               <div class="flex items-center gap-3">
-                <label class="inline-flex items-center gap-2 border border-[#E5DEC9] rounded-xl px-4 py-2 text-xs font-bold bg-[#FAF8F5] cursor-pointer">
+                <label class="inline-flex items-center gap-2 border border-[#E5DEC9] rounded-xl px-4 py-2 text-xs font-bold bg-[#FDF8F2] cursor-pointer">
                   <Upload :size="14" :stroke-width="2" />
                   <span>{{ uploadingImage ? 'Mengunggah...' : 'Pilih Gambar' }}</span>
                   <input type="file" accept="image/*" class="hidden" @change="(e) => handleImageUpload(e, 'image_url')" />
                 </label>
                 <img v-if="prodForm.image_url" :src="prodForm.image_url" class="w-12 h-12 object-cover border border-[#E5DEC9] rounded-xl" />
               </div>
-              <input v-model="prodForm.image_url" placeholder="Atau tempel URL gambar..." class="mt-2 w-full border border-[#E5DEC9] rounded-xl px-3 py-2 text-xs bg-[#FAF8F5]" />
+              <input v-model="prodForm.image_url" placeholder="Atau tempel URL gambar..." class="mt-2 w-full border border-[#E5DEC9] rounded-xl px-3 py-2 text-xs bg-[#FDF8F2]" />
             </div>
 
             <div class="border-t border-[#E5DEC9] pt-4 space-y-3">
               <div class="flex items-center justify-between">
                 <label class="text-xs font-bold uppercase">2. Gambar Banner Cerita (Landscape)</label>
                 <label class="inline-flex items-center gap-2 text-xs font-bold cursor-pointer">
-                  <input v-model="prodForm.is_featured_story" type="checkbox" class="w-4 h-4 accent-[#1E1B18]" />
+                  <input v-model="prodForm.is_featured_story" type="checkbox" class="w-4 h-4 accent-[#59321A]" />
                   <span>Tampilkan di Slider Cerita Atas</span>
                 </label>
               </div>
               <div class="flex items-center gap-3">
-                <label class="inline-flex items-center gap-2 border border-[#E5DEC9] rounded-xl px-4 py-2 text-xs font-bold bg-[#FAF8F5] cursor-pointer">
+                <label class="inline-flex items-center gap-2 border border-[#E5DEC9] rounded-xl px-4 py-2 text-xs font-bold bg-[#FDF8F2] cursor-pointer">
                   <Upload :size="14" :stroke-width="2" />
                   <span>{{ uploadingImage ? 'Mengunggah...' : 'Pilih Banner' }}</span>
                   <input type="file" accept="image/*" class="hidden" @change="(e) => handleImageUpload(e, 'story_image_url')" />
                 </label>
                 <img v-if="prodForm.story_image_url" :src="prodForm.story_image_url" class="w-20 h-12 object-cover border border-[#E5DEC9] rounded-xl" />
               </div>
-              <input v-model="prodForm.story_image_url" placeholder="Atau tempel URL banner landscape..." class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 text-xs bg-[#FAF8F5]" />
+              <input v-model="prodForm.story_image_url" placeholder="Atau tempel URL banner landscape..." class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 text-xs bg-[#FDF8F2]" />
               <div>
                 <div class="flex items-center justify-between mb-1">
                   <label class="block text-xs font-bold uppercase">Cerita Varian (Narasi Slider)</label>
-                  <span class="text-[11px] text-[#5A554E] tabular-nums">
+                  <span class="text-[11px] text-[#7D5236] tabular-nums">
                     {{ (prodForm.story_text || '').length }} / 170 karakter
                   </span>
                 </div>
@@ -1332,12 +1332,12 @@ async function deletePickup(id) {
                   maxlength="170"
                   rows="2"
                   placeholder="Cerita singkat di balik varian rasa ini (maks 170 karakter)..."
-                  class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]"
+                  class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]"
                 />
               </div>
               <p v-if="uploadError" class="text-xs text-red-700">{{ uploadError }}</p>
             </div>
-            <button type="submit" :disabled="uploadingImage" class="w-full bg-[#1E1B18] text-white rounded-xl py-3 text-xs font-bold uppercase tracking-wider">
+            <button type="submit" :disabled="uploadingImage" class="w-full bg-[#59321A] text-white rounded-xl py-3 text-xs font-bold uppercase tracking-wider">
               Simpan Produk
             </button>
           </form>
@@ -1350,7 +1350,7 @@ async function deletePickup(id) {
       <div v-if="showBundleModal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div class="fixed inset-0 bg-black/45 backdrop-blur-[2px]" @click="showBundleModal = false" />
         <div class="relative z-10 w-full max-w-lg bg-white border border-[#E5DEC9] rounded-2xl shadow-sm overflow-hidden">
-          <div class="px-5 py-4 border-b border-[#E5DEC9] bg-[#FAF8F5] flex items-center justify-between">
+          <div class="px-5 py-4 border-b border-[#E5DEC9] bg-[#FDF8F2] flex items-center justify-between">
             <h3 class="font-display text-xl font-bold">
               {{ bundleForm.id ? 'Edit Paket Kardus' : 'Tambah Paket Kardus' }}
             </h3>
@@ -1361,23 +1361,23 @@ async function deletePickup(id) {
           <form @submit.prevent="saveBundle" class="p-5 space-y-4 text-sm">
             <div>
               <label class="block text-xs font-bold uppercase mb-1">Nama Paket</label>
-              <input v-model="bundleForm.name" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+              <input v-model="bundleForm.name" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
             </div>
             <div>
               <label class="block text-xs font-bold uppercase mb-1">Deskripsi</label>
-              <textarea v-model="bundleForm.description" rows="2" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+              <textarea v-model="bundleForm.description" rows="2" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
             </div>
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="block text-xs font-bold uppercase mb-1">Kapasitas (Pouch)</label>
-                <input v-model.number="bundleForm.required_qty" type="number" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+                <input v-model.number="bundleForm.required_qty" type="number" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
               </div>
               <div>
                 <label class="block text-xs font-bold uppercase mb-1">Harga Paket (Rp)</label>
-                <input v-model.number="bundleForm.bundle_price" type="number" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+                <input v-model.number="bundleForm.bundle_price" type="number" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
               </div>
             </div>
-            <button type="submit" class="w-full bg-[#1E1B18] text-white rounded-xl py-3 text-xs font-bold uppercase tracking-wider">
+            <button type="submit" class="w-full bg-[#59321A] text-white rounded-xl py-3 text-xs font-bold uppercase tracking-wider">
               Simpan Paket
             </button>
           </form>
@@ -1390,7 +1390,7 @@ async function deletePickup(id) {
       <div v-if="showPickupModal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div class="fixed inset-0 bg-black/45 backdrop-blur-[2px]" @click="showPickupModal = false" />
         <div class="relative z-10 w-full max-w-lg bg-white border border-[#E5DEC9] rounded-2xl shadow-sm overflow-hidden max-h-[90vh] flex flex-col">
-          <div class="px-5 py-4 border-b border-[#E5DEC9] bg-[#FAF8F5] flex items-center justify-between">
+          <div class="px-5 py-4 border-b border-[#E5DEC9] bg-[#FDF8F2] flex items-center justify-between">
             <h3 class="font-display text-xl font-bold">
               {{ pickupForm.id ? 'Edit Lokasi Pickup' : 'Tambah Lokasi Pickup' }}
             </h3>
@@ -1401,15 +1401,15 @@ async function deletePickup(id) {
           <form @submit.prevent="savePickup" class="p-5 space-y-4 text-sm overflow-y-auto">
             <div>
               <label class="block text-xs font-bold uppercase mb-1">Nama Lokasi</label>
-              <input v-model="pickupForm.name" required placeholder="Contoh: Kampus UMKA" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+              <input v-model="pickupForm.name" required placeholder="Contoh: Kampus UMKA" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
             </div>
             <div>
               <label class="block text-xs font-bold uppercase mb-1">Detail Alamat</label>
-              <textarea v-model="pickupForm.address_detail" required rows="2" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+              <textarea v-model="pickupForm.address_detail" required rows="2" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
             </div>
             <div>
               <label class="block text-xs font-bold uppercase mb-1">Jam Operasional</label>
-              <input v-model="pickupForm.operational_hours" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+              <input v-model="pickupForm.operational_hours" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
             </div>
             <div>
               <label class="block text-xs font-bold uppercase mb-1">Pilih Titik Lokasi di Peta</label>
@@ -1421,9 +1421,9 @@ async function deletePickup(id) {
             </div>
             <div>
               <label class="block text-xs font-bold uppercase mb-1">Link Google Maps (Opsional)</label>
-              <input v-model="pickupForm.maps_link" placeholder="https://maps.google.com/..." class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FAF8F5]" />
+              <input v-model="pickupForm.maps_link" placeholder="https://maps.google.com/..." class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
             </div>
-            <button type="submit" class="w-full bg-[#1E1B18] text-white rounded-xl py-3 text-xs font-bold uppercase tracking-wider">
+            <button type="submit" class="w-full bg-[#59321A] text-white rounded-xl py-3 text-xs font-bold uppercase tracking-wider">
               Simpan Lokasi
             </button>
           </form>

@@ -37,7 +37,7 @@ function goToCheckout() {
           <button
             type="button"
             @click="cartState.isDrawerOpen = false"
-            class="text-[11px] uppercase tracking-[0.18em] text-[#5A554E] hover:text-[#111111]"
+            class="text-[11px] uppercase tracking-[0.18em] text-[#7D5236] hover:text-[#111111]"
           >
             TUTUP [X]
           </button>
@@ -50,7 +50,7 @@ function goToCheckout() {
             class="py-20 text-center"
           >
             <p class="font-serif text-xl text-[#111111]">Keranjang masih kosong</p>
-            <p class="text-xs text-[#6B655E] mt-2">
+            <p class="text-xs text-[#7D5236] mt-2">
               Pilih varian bronis kering atau paket kardus dari katalog.
             </p>
           </div>
@@ -64,7 +64,7 @@ function goToCheckout() {
             >
               <div class="min-w-0">
                 <p class="font-serif text-lg text-[#111111] leading-snug">{{ item.name }}</p>
-                <p class="text-xs text-[#6B655E] mt-0.5 tabular-nums">
+                <p class="text-xs text-[#7D5236] mt-0.5 tabular-nums">
                   {{ formatIDR(item.price) }} · {{ item.weight_info }}
                 </p>
                 <div class="mt-3 inline-flex items-center border border-[#111111] rounded-none">
@@ -101,7 +101,7 @@ function goToCheckout() {
                   PAKET KARDUS
                 </span>
                 <p class="font-serif text-lg text-[#111111] leading-snug">{{ b.name }}</p>
-                <ul class="mt-1.5 space-y-0.5 text-xs text-[#6B655E]">
+                <ul class="mt-1.5 space-y-0.5 text-xs text-[#7D5236]">
                   <li v-for="c in b.choices" :key="c.product_id" class="tabular-nums">
                     {{ c.quantity }}× {{ c.name }}
                   </li>
@@ -109,7 +109,7 @@ function goToCheckout() {
                 <button
                   type="button"
                   @click="removeBundleItem(b.uid)"
-                  class="mt-3 inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.15em] text-[#5A554E] hover:text-[#111111]"
+                  class="mt-3 inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.15em] text-[#7D5236] hover:text-[#111111]"
                 >
                   <Trash2 :size="12" :stroke-width="1.25" />
                   <span>HAPUS PAKET</span>
@@ -125,10 +125,10 @@ function goToCheckout() {
         <!-- Footer -->
         <div
           v-if="cartState.items.length > 0 || cartState.bundles.length > 0"
-          class="border-t border-[#E5E0D8] bg-[#FAF8F5] p-5 space-y-4"
+          class="border-t border-[#E5E0D8] bg-[#FDF8F2] p-5 space-y-4"
         >
           <div class="flex items-center justify-between">
-            <span class="text-[11px] uppercase tracking-[0.18em] text-[#5A554E]">SUBTOTAL</span>
+            <span class="text-[11px] uppercase tracking-[0.18em] text-[#7D5236]">SUBTOTAL</span>
             <span class="text-base font-medium tabular-nums">{{ formatIDR(cartSubtotal) }}</span>
           </div>
           <button

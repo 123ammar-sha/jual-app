@@ -136,17 +136,17 @@ async function submitOrder() {
 
 <template>
   <div class="py-10 sm:py-14 px-4 sm:px-8 max-w-2xl mx-auto">
-    <p class="text-xs font-bold uppercase tracking-wider text-[#5A554E] mb-1">Guest Checkout</p>
+    <p class="text-xs font-bold uppercase tracking-wider text-[#7D5236] mb-1">Guest Checkout</p>
     <h1 class="font-display text-3xl font-bold mb-8">Detail Pemesanan</h1>
 
     <div
       v-if="cartState.items.length === 0 && cartState.bundles.length === 0"
-      class="bg-white border-2 border-[#141414] rounded-2xl p-10 text-center shadow-sm"
+      class="bg-white border-2 border-[#59321A] rounded-2xl p-10 text-center shadow-sm"
     >
       <p class="font-display text-2xl font-bold">Keranjang belanja kosong</p>
       <RouterLink
         to="/"
-        class="inline-block mt-4 border-2 border-[#141414] rounded-xl px-6 py-2.5 text-xs font-bold uppercase tracking-wider"
+        class="inline-block mt-4 border-2 border-[#59321A] rounded-xl px-6 py-2.5 text-xs font-bold uppercase tracking-wider"
       >
         Kembali ke Katalog
       </RouterLink>
@@ -155,44 +155,44 @@ async function submitOrder() {
     <form
       v-else
       @submit.prevent="submitOrder"
-      class="space-y-6 bg-white border-2 border-[#141414] rounded-2xl p-6 sm:p-8 shadow-sm"
+      class="space-y-6 bg-white border-2 border-[#59321A] rounded-2xl p-6 sm:p-8 shadow-sm"
     >
       <!-- Data Pembeli -->
       <div class="space-y-4">
         <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-[#5A554E] mb-2">
+          <label class="block text-xs font-bold uppercase tracking-wider text-[#7D5236] mb-2">
             Nama Lengkap
           </label>
           <input
             v-model="customerName"
             type="text"
             placeholder="Contoh: Rina Wijaya"
-            class="w-full bg-[#FAF8F5] rounded-xl border border-[#E5DEC9] px-3.5 py-3 text-sm text-[#1E1B18] focus:outline-none focus:border-[#141414] focus:bg-white"
+            class="w-full bg-[#FDF8F2] rounded-xl border border-[#E5DEC9] px-3.5 py-3 text-sm text-[#59321A] focus:outline-none focus:border-[#59321A] focus:bg-white"
           />
         </div>
 
         <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-[#5A554E] mb-2">
+          <label class="block text-xs font-bold uppercase tracking-wider text-[#7D5236] mb-2">
             Nomor WhatsApp
           </label>
-          <div class="flex items-stretch rounded-xl border border-[#E5DEC9] bg-[#FAF8F5] overflow-hidden focus-within:border-[#141414] focus-within:bg-white">
-            <span class="px-3.5 flex items-center bg-[#F3ECE1] border-r border-[#E5DEC9] text-sm font-bold text-[#1E1B18] select-none tabular-nums">
+          <div class="flex items-stretch rounded-xl border border-[#E5DEC9] bg-[#FDF8F2] overflow-hidden focus-within:border-[#59321A] focus-within:bg-white">
+            <span class="px-3.5 flex items-center bg-[#F3ECE1] border-r border-[#E5DEC9] text-sm font-bold text-[#59321A] select-none tabular-nums">
               +62
             </span>
             <input
               v-model="customerWa"
               type="tel"
               placeholder="81234567890"
-              class="flex-1 bg-transparent px-3.5 py-3 text-sm text-[#1E1B18] focus:outline-none tabular-nums"
+              class="flex-1 bg-transparent px-3.5 py-3 text-sm text-[#59321A] focus:outline-none tabular-nums"
             />
           </div>
-          <p class="text-[11px] text-[#5A554E] mt-1">Langsung ketik angka setelah +62 (contoh: 81234567890)</p>
+          <p class="text-[11px] text-[#7D5236] mt-1">Langsung ketik angka setelah +62 (contoh: 81234567890)</p>
         </div>
       </div>
 
       <!-- Metode Terima Barang -->
       <div>
-        <label class="block text-xs font-bold uppercase tracking-wider text-[#5A554E] mb-2">
+        <label class="block text-xs font-bold uppercase tracking-wider text-[#7D5236] mb-2">
           Metode Terima Barang
         </label>
         <div class="grid grid-cols-2 gap-3">
@@ -202,13 +202,13 @@ async function submitOrder() {
             :class="[
               'p-4 text-left rounded-xl border-2 transition-all',
               deliveryMethod === 'PICKUP'
-                ? 'border-[#141414] bg-[#FAF8F5]'
-                : 'border-[#E5DEC9] bg-white text-[#5A554E]'
+                ? 'border-[#59321A] bg-[#FDF8F2]'
+                : 'border-[#E5DEC9] bg-white text-[#7D5236]'
             ]"
           >
             <MapPin :size="18" :stroke-width="2" class="mb-2" />
             <p class="text-xs font-bold uppercase tracking-wider">Pickup QR</p>
-            <p class="text-xs mt-1 text-[#5A554E]">Ambil di titik pickup</p>
+            <p class="text-xs mt-1 text-[#7D5236]">Ambil di titik pickup</p>
           </button>
 
           <button
@@ -217,25 +217,25 @@ async function submitOrder() {
             :class="[
               'p-4 text-left rounded-xl border-2 transition-all',
               deliveryMethod === 'DELIVERY'
-                ? 'border-[#141414] bg-[#FAF8F5]'
-                : 'border-[#E5DEC9] bg-white text-[#5A554E]'
+                ? 'border-[#59321A] bg-[#FDF8F2]'
+                : 'border-[#E5DEC9] bg-white text-[#7D5236]'
             ]"
           >
             <Truck :size="18" :stroke-width="2" class="mb-2" />
             <p class="text-xs font-bold uppercase tracking-wider">Delivery</p>
-            <p class="text-xs mt-1 text-[#5A554E] tabular-nums">
+            <p class="text-xs mt-1 text-[#7D5236] tabular-nums">
               Mulai {{ formatIDR(storeConfig.settings.base_delivery_fee) }}
             </p>
           </button>
         </div>
 
         <div v-if="deliveryMethod === 'PICKUP' && storeConfig.pickupLocations.length > 0" class="mt-4">
-          <label class="block text-xs font-bold uppercase tracking-wider text-[#5A554E] mb-2">
+          <label class="block text-xs font-bold uppercase tracking-wider text-[#7D5236] mb-2">
             Pilih Lokasi Pickup
           </label>
           <select
             v-model="selectedPickupLocation"
-            class="w-full bg-[#FAF8F5] rounded-xl border border-[#E5DEC9] px-3.5 py-3 text-sm text-[#1E1B18] focus:outline-none focus:border-[#141414]"
+            class="w-full bg-[#FDF8F2] rounded-xl border border-[#E5DEC9] px-3.5 py-3 text-sm text-[#59321A] focus:outline-none focus:border-[#59321A]"
           >
             <option v-for="loc in storeConfig.pickupLocations" :key="loc.id" :value="loc.name">
               {{ loc.name }} ({{ loc.operational_hours }})
@@ -251,31 +251,31 @@ async function submitOrder() {
             @update:address="(addr) => { if (!address.trim()) address = addr; }"
           />
           <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-[#5A554E] mb-2">
+            <label class="block text-xs font-bold uppercase tracking-wider text-[#7D5236] mb-2">
               Detail Patokan Alamat (No. Rumah / Warna Pagar)
             </label>
             <textarea
               v-model="address"
               rows="2"
               placeholder="Contoh: Rumah cat putih sebelah warung, pagar hitam..."
-              class="w-full bg-[#FAF8F5] rounded-xl border border-[#E5DEC9] px-3.5 py-3 text-sm text-[#1E1B18] focus:outline-none focus:border-[#141414] focus:bg-white"
+              class="w-full bg-[#FDF8F2] rounded-xl border border-[#E5DEC9] px-3.5 py-3 text-sm text-[#59321A] focus:outline-none focus:border-[#59321A] focus:bg-white"
             />
           </div>
         </div>
       </div>
 
       <!-- Jadwal Ambil / Antar (Berlaku untuk Pickup maupun Delivery) -->
-      <div class="bg-[#FAF8F5] border border-[#E5DEC9] rounded-2xl p-4 sm:p-5 space-y-4">
+      <div class="bg-[#FDF8F2] border border-[#E5DEC9] rounded-2xl p-4 sm:p-5 space-y-4">
         <div class="flex items-center gap-2">
-          <Calendar :size="16" :stroke-width="2" class="text-[#B8860B]" />
-          <span class="text-xs font-bold uppercase tracking-wider text-[#141414]">
+          <Calendar :size="16" :stroke-width="2" class="text-[#B86B35]" />
+          <span class="text-xs font-bold uppercase tracking-wider text-[#59321A]">
             Jadwal {{ deliveryMethod === 'PICKUP' ? 'Pengambilan (Pickup)' : 'Pengantaran (Delivery)' }}
           </span>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="block text-[11px] font-bold uppercase tracking-wider text-[#5A554E] mb-1.5">
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-[#7D5236] mb-1.5">
               Pilih Tanggal
             </label>
             <input
@@ -283,20 +283,20 @@ async function submitOrder() {
               type="date"
               :min="minScheduledDate"
               required
-              class="w-full bg-white rounded-xl border border-[#E5DEC9] px-3 py-2.5 text-sm font-medium focus:outline-none focus:border-[#141414]"
+              class="w-full bg-white rounded-xl border border-[#E5DEC9] px-3 py-2.5 text-sm font-medium focus:outline-none focus:border-[#59321A]"
             />
-            <p class="text-[11px] text-[#5A554E] mt-1">{{ formatDateID(scheduledDate) }}</p>
+            <p class="text-[11px] text-[#7D5236] mt-1">{{ formatDateID(scheduledDate) }}</p>
           </div>
 
           <div>
-            <label class="block text-[11px] font-bold uppercase tracking-wider text-[#5A554E] mb-1.5">
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-[#7D5236] mb-1.5">
               Jam / Sesi
             </label>
             <input
               v-model="scheduledNote"
               type="text"
               placeholder="Contoh: Siang (13.00–17.00)"
-              class="w-full bg-white rounded-xl border border-[#E5DEC9] px-3 py-2.5 text-sm focus:outline-none focus:border-[#141414]"
+              class="w-full bg-white rounded-xl border border-[#E5DEC9] px-3 py-2.5 text-sm focus:outline-none focus:border-[#59321A]"
             />
           </div>
         </div>
@@ -310,8 +310,8 @@ async function submitOrder() {
             :class="[
               'px-3 py-1.5 rounded-xl border text-[11px] font-bold transition-colors',
               scheduledNote === s
-                ? 'bg-[#141414] text-white border-[#141414]'
-                : 'bg-white text-[#5A554E] border-[#E5DEC9]'
+                ? 'bg-[#59321A] text-white border-[#59321A]'
+                : 'bg-white text-[#7D5236] border-[#E5DEC9]'
             ]"
           >
             {{ s }}
@@ -321,7 +321,7 @@ async function submitOrder() {
 
       <!-- Metode Pembayaran (Custom UI: QRIS / VA / Cash) -->
       <div class="space-y-3">
-        <label class="block text-xs font-bold uppercase tracking-wider text-[#5A554E]">
+        <label class="block text-xs font-bold uppercase tracking-wider text-[#7D5236]">
           Metode Pembayaran
         </label>
 
@@ -332,13 +332,13 @@ async function submitOrder() {
             :class="[
               'p-4 text-left rounded-xl border-2 transition-all',
               paymentOption === 'QRIS'
-                ? 'border-[#141414] bg-[#FAF8F5]'
-                : 'border-[#E5DEC9] bg-white text-[#5A554E]'
+                ? 'border-[#59321A] bg-[#FDF8F2]'
+                : 'border-[#E5DEC9] bg-white text-[#7D5236]'
             ]"
           >
             <QrCode :size="18" :stroke-width="2" class="mb-2" />
             <p class="text-xs font-bold uppercase tracking-wider">QRIS</p>
-            <p class="text-[11px] mt-1 text-[#5A554E]">GoPay, OVO, DANA, M-Banking</p>
+            <p class="text-[11px] mt-1 text-[#7D5236]">GoPay, OVO, DANA, M-Banking</p>
           </button>
 
           <button
@@ -347,13 +347,13 @@ async function submitOrder() {
             :class="[
               'p-4 text-left rounded-xl border-2 transition-all',
               paymentOption === 'VA'
-                ? 'border-[#141414] bg-[#FAF8F5]'
-                : 'border-[#E5DEC9] bg-white text-[#5A554E]'
+                ? 'border-[#59321A] bg-[#FDF8F2]'
+                : 'border-[#E5DEC9] bg-white text-[#7D5236]'
             ]"
           >
             <Building2 :size="18" :stroke-width="2" class="mb-2" />
             <p class="text-xs font-bold uppercase tracking-wider">Virtual Account</p>
-            <p class="text-[11px] mt-1 text-[#5A554E]">BRI, BNI, Mandiri, Permata</p>
+            <p class="text-[11px] mt-1 text-[#7D5236]">BRI, BNI, Mandiri, Permata</p>
           </button>
 
           <button
@@ -363,13 +363,13 @@ async function submitOrder() {
             :class="[
               'p-4 text-left rounded-xl border-2 transition-all disabled:opacity-40',
               paymentOption === 'CASH'
-                ? 'border-[#141414] bg-[#FAF8F5]'
-                : 'border-[#E5DEC9] bg-white text-[#5A554E]'
+                ? 'border-[#59321A] bg-[#FDF8F2]'
+                : 'border-[#E5DEC9] bg-white text-[#7D5236]'
             ]"
           >
             <Banknote :size="18" :stroke-width="2" class="mb-2" />
             <p class="text-xs font-bold uppercase tracking-wider">Tunai (Cash)</p>
-            <p class="text-[11px] mt-1 text-[#5A554E]">
+            <p class="text-[11px] mt-1 text-[#7D5236]">
               {{ canPayCash ? 'Maks 5 pouch eceran' : 'Paket PO wajib online' }}
             </p>
           </button>
@@ -377,7 +377,7 @@ async function submitOrder() {
 
         <!-- Pilihan Bank VA -->
         <div v-if="paymentOption === 'VA'" class="pt-1">
-          <label class="block text-[11px] font-bold uppercase tracking-wider text-[#5A554E] mb-2">
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-[#7D5236] mb-2">
             Pilih Bank Virtual Account
           </label>
           <div class="grid grid-cols-4 gap-2">
@@ -394,8 +394,8 @@ async function submitOrder() {
               :class="[
                 'py-2 rounded-xl border-2 text-xs font-bold uppercase transition-colors',
                 selectedBank === b.k
-                  ? 'bg-[#141414] text-white border-[#141414]'
-                  : 'bg-white text-[#141414] border-[#E5DEC9]'
+                  ? 'bg-[#59321A] text-white border-[#59321A]'
+                  : 'bg-white text-[#59321A] border-[#E5DEC9]'
               ]"
             >
               {{ b.l }}
@@ -406,11 +406,11 @@ async function submitOrder() {
 
       <!-- Ringkasan -->
       <div class="border-t border-b border-[#E5DEC9] py-4 space-y-2 text-sm">
-        <div class="flex justify-between text-[#5A554E]">
+        <div class="flex justify-between text-[#7D5236]">
           <span>Subtotal</span>
           <span class="tabular-nums font-medium">{{ formatIDR(cartSubtotal) }}</span>
         </div>
-        <div v-if="deliveryMethod === 'DELIVERY'" class="flex justify-between text-[#5A554E]">
+        <div v-if="deliveryMethod === 'DELIVERY'" class="flex justify-between text-[#7D5236]">
           <span>
             Ongkos Kirim
             <span class="text-xs">({{ deliveryCalc.distanceKm.toFixed(1) }} km)</span>
@@ -437,7 +437,7 @@ async function submitOrder() {
       <button
         type="submit"
         :disabled="submitting || !poStatus.isOpen || (deliveryMethod === 'DELIVERY' && deliveryCalc.isOutOfRange)"
-        class="w-full bg-[#141414] text-white rounded-xl py-4 text-xs font-bold uppercase tracking-wider shadow-sm disabled:opacity-50"
+        class="w-full bg-[#59321A] text-white rounded-xl py-4 text-xs font-bold uppercase tracking-wider shadow-sm disabled:opacity-50"
       >
         {{
           submitting
