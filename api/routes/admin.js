@@ -26,6 +26,23 @@ function requireAdmin(req, res, next) {
   }
 }
 
+
+async function deleteOldSupabaseFile(fileUrl) {
+  if (!supabase || !fileUrl || typeof fileUrl !== 'string') return;
+  const marker = '/storage/v1/object/public/products/';
+  const idx = fileUrl.indexOf(marker);
+  if (idx === -1) return; // Abaikan jika bukan file dari bucket products Supabase
+
+  const fileName = decodeURIComponent(fileUrl.slice(idx + marker.length));
+  if (fileName) {
+    const { error } = await supabase.storage.from('products').remove([fileName]);
+    if (error) {
+      console.error('Gagal menghapus file lama di Supabase:', error.message);
+    }
+  }
+}
+
+
 // POST /api/admin/login (Tabel admin_users + bcryptjs + JWT)
 router.post('/login', async (req, res) => {
   try {
@@ -571,5 +588,94 @@ router.delete('/pickup-locations/:id', async (req, res) => {
     res.status(500).json({ error: 'Gagal menghapus lokasi pickup' });
   }
 });
+
+
+
+
+router.put('/products/:id', async (req, res) => {
+  try {
+    const {
+      name,
+      description,
+      weight_info,
+      price,
+      image_url,
+      story_image_url,
+      story_text,
+      is_featured_story,
+      is_active
+    } = req.body;
+
+    // 1. Ambil URL gambar lama sebelum di-update
+    const oldRes = await query(
+      'SELECT image_url, story_image_url FROM products WHERE id = $1',
+      [req.params.id]
+    );
+    const oldProduct = oldRes.rows[0];
+
+    const newImageUrl = image_url || null;
+    const newStoryImageUrl = story_image_url || null;
+
+    // 2. Update data di database
+    const result = await query(
+      `UPDATE products
+       SET name = $1, description = $2, weight_info = $3, price = $4, image_url = $5,
+           story_image_url = $6, story_text = $7, is_featured_story = $8, is_active = $9
+       WHERE id = $10 RETURNING *`,
+      [
+        name,
+        description,
+        weight_info,
+        Number(price),
+        newImageUrl,
+        newStoryImageUrl,
+        story_text || null,
+        Boolean(is_featured_story),
+        Boolean(is_active),
+        req.params.id
+      ]
+    );
+
+    // 3. Hapus file lama di Supabase jika URL-nya diganti atau dikosongkan
+    if (oldProduct) {
+      if (oldProduct.image_url && oldProduct.image_url !== newImageUrl) {
+        await deleteOldSupabaseFile(oldProduct.image_url);
+      }
+      if (oldProduct.story_image_url && oldProduct.story_image_url !== newStoryImageUrl) {
+        await deleteOldSupabaseFile(oldProduct.story_image_url);
+      }
+    }
+
+    res.json(result.rows[0]);
+  } catch (err) {
+    res.status(500).json({ error: 'Gagal memperbarui produk' });
+  }
+});
+
+router.delete('/products/:id', async (req, res) => {
+  try {
+    // Ambil URL gambar sebelum baris produk dihapus
+    const oldRes = await query(
+      'SELECT image_url, story_image_url FROM products WHERE id = $1',
+      [req.params.id]
+    );
+    const oldProduct = oldRes.rows[0];
+
+    await query('DELETE FROM products WHERE id = $1', [req.params.id]);
+
+    // Hapus file gambar produk & story dari Supabase Storage
+    if (oldProduct) {
+      await deleteOldSupabaseFile(oldProduct.image_url);
+      await deleteOldSupabaseFile(oldProduct.story_image_url);
+    }
+
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Gagal menghapus produk' });
+  }
+});
+
+
+
 
 export default router;
