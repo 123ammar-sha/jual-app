@@ -203,6 +203,82 @@ router.get('/summary', async (req, res) => {
   }
 });
 
+// GET /api/admin/recap-monthly?month=YYYY-MM&status=...&payment_method=...&delivery_method=...
+router.get('/recap-monthly', async (req, res) => {
+  try {
+    const now = new Date();
+    const defaultMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const month = (req.query.month || defaultMonth).toString().trim();
+    const status = (req.query.status || 'ALL').toString().trim();
+    const paymentMethod = (req.query.payment_method || 'ALL').toString().trim();
+    const deliveryMethod = (req.query.delivery_method || 'ALL').toString().trim();
+
+    const conditions = [`TO_CHAR(o.created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM') = $1`];
+    const params = [month];
+
+    if (status !== 'ALL') {
+      params.push(status);
+      conditions.push(`o.order_status = $${params.length}`);
+    }
+    if (paymentMethod !== 'ALL') {
+      params.push(paymentMethod);
+      conditions.push(`o.payment_method = $${params.length}`);
+    }
+    if (deliveryMethod !== 'ALL') {
+      params.push(deliveryMethod);
+      conditions.push(`o.delivery_method = $${params.length}`);
+    }
+
+    const whereClause = `WHERE ${conditions.join(' AND ')}`;
+
+    const ordersRes = await query(
+      `SELECT o.id, o.order_code, o.customer_name, o.payment_method, o.payment_status,
+              o.delivery_method, o.total_amount, o.order_status, o.scheduled_date, o.created_at
+       FROM orders o
+       ${whereClause}
+       ORDER BY o.created_at DESC`,
+      params
+    );
+
+    const orderIds = ordersRes.rows.map((o) => o.id);
+    let totalPouches = 0;
+    let totalBoxes = 0;
+
+    if (orderIds.length > 0) {
+      const itemsRes = await query(
+        `SELECT order_id, bundle_label, quantity
+         FROM order_items
+         WHERE order_id = ANY($1::uuid[])`,
+        [orderIds]
+      );
+      const boxKeys = new Set();
+      for (const it of itemsRes.rows) {
+        totalPouches += Number(it.quantity || 0);
+        if (it.bundle_label) {
+          boxKeys.add(`${it.order_id}::${it.bundle_label}`);
+        }
+      }
+      totalBoxes = boxKeys.size;
+    }
+
+    const totalRevenue = ordersRes.rows
+      .filter((o) => o.payment_status === 'PAID')
+      .reduce((acc, o) => acc + Number(o.total_amount || 0), 0);
+
+    res.json({
+      month,
+      total_revenue: totalRevenue,
+      total_orders: ordersRes.rows.length,
+      total_pouches: totalPouches,
+      total_boxes: totalBoxes,
+      transactions: ordersRes.rows
+    });
+  } catch (err) {
+    console.error('GET /api/admin/recap-monthly error:', err);
+    res.status(500).json({ error: 'Gagal memuat rekap bulanan' });
+  }
+});
+
 // GET /api/admin/orders
 router.get('/orders', async (_req, res) => {
   try {
@@ -650,6 +726,91 @@ router.delete('/pickup-locations/:id', async (req, res) => {
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: 'Gagal menghapus lokasi pickup' });
+  }
+});
+
+// Manajemen Akun Admin (admin_users)
+router.get('/users', async (_req, res) => {
+  try {
+    const result = await query(
+      'SELECT id, username, full_name, role, created_at FROM admin_users ORDER BY created_at ASC'
+    );
+    res.json({ users: result.rows });
+  } catch (err) {
+    res.status(500).json({ error: 'Gagal memuat daftar akun admin' });
+  }
+});
+
+router.post('/users', async (req, res) => {
+  try {
+    const { username, full_name, role = 'ADMIN', password } = req.body;
+    const cleanUsername = (username || '').trim();
+    const cleanName = (full_name || '').trim();
+
+    if (!cleanUsername || !cleanName) {
+      return res.status(400).json({ error: 'Username dan nama lengkap wajib diisi' });
+    }
+    if (!password || String(password).length < 6) {
+      return res.status(400).json({ error: 'Password minimal 6 karakter' });
+    }
+
+    const exists = await query('SELECT id FROM admin_users WHERE username = $1', [cleanUsername]);
+    if (exists.rows.length > 0) {
+      return res.status(409).json({ error: 'Username sudah digunakan' });
+    }
+
+    const passwordHash = await bcrypt.hash(String(password), 10);
+    const result = await query(
+      `INSERT INTO admin_users (username, password_hash, full_name, role)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id, username, full_name, role, created_at`,
+      [cleanUsername, passwordHash, cleanName, (role || 'ADMIN').trim().toUpperCase()]
+    );
+    res.status(201).json({ user: result.rows[0] });
+  } catch (err) {
+    console.error('POST /api/admin/users error:', err);
+    res.status(500).json({ error: 'Gagal membuat akun admin' });
+  }
+});
+
+router.patch('/users/:id/reset-password', async (req, res) => {
+  try {
+    const { password } = req.body;
+    if (!password || String(password).length < 6) {
+      return res.status(400).json({ error: 'Password baru minimal 6 karakter' });
+    }
+    const passwordHash = await bcrypt.hash(String(password), 10);
+    const result = await query(
+      'UPDATE admin_users SET password_hash = $1 WHERE id = $2 RETURNING id, username',
+      [passwordHash, req.params.id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Akun admin tidak ditemukan' });
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('PATCH /api/admin/users/:id/reset-password error:', err);
+    res.status(500).json({ error: 'Gagal mereset password' });
+  }
+});
+
+router.delete('/users/:id', async (req, res) => {
+  try {
+    if (String(req.admin?.id) === String(req.params.id)) {
+      return res.status(400).json({ error: 'Tidak dapat menghapus akun yang sedang login' });
+    }
+    const countRes = await query('SELECT COUNT(*)::int AS total FROM admin_users');
+    if ((countRes.rows[0]?.total || 0) <= 1) {
+      return res.status(400).json({ error: 'Minimal harus tersisa 1 akun admin' });
+    }
+    const result = await query('DELETE FROM admin_users WHERE id = $1 RETURNING id', [req.params.id]);
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Akun admin tidak ditemukan' });
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('DELETE /api/admin/users/:id error:', err);
+    res.status(500).json({ error: 'Gagal menghapus akun admin' });
   }
 });
 

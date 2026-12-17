@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
-import { MapPin, Truck, QrCode, Building2, Banknote, Calendar } from 'lucide-vue-next';
+import { MapPin, Truck, QrCode, Banknote, Calendar } from 'lucide-vue-next';
 import MapPicker from '../components/MapPicker.vue';
 import {
   cartState,
@@ -28,9 +28,8 @@ const minScheduledDate = computed(() => getMinScheduledDate(storeConfig.settings
 const scheduledDate = ref(getMinScheduledDate(20));
 const scheduledNote = ref('Siang (13.00–17.00)');
 
-// Pilihan metode bayar: 'QRIS' | 'VA' | 'CASH'
+// Pilihan metode bayar: 'QRIS' | 'CASH'
 const paymentOption = ref('QRIS');
-const selectedBank = ref('bri');
 
 const submitting = ref(false);
 const errorMsg = ref('');
@@ -100,8 +99,7 @@ async function submitOrder() {
       scheduled_date: scheduledDate.value,
       scheduled_note: scheduledNote.value.trim() || null,
       payment_method: isCash ? 'CASH' : 'MIDTRANS',
-      payment_channel: isCash ? 'CASH' : paymentOption.value,
-      payment_bank: paymentOption.value === 'VA' ? selectedBank.value : null,
+      payment_channel: isCash ? 'CASH' : 'QRIS',
       items: cartState.items.map((i) => ({
         product_id: i.product_id,
         quantity: i.quantity
@@ -319,13 +317,13 @@ async function submitOrder() {
         </div>
       </div>
 
-      <!-- Metode Pembayaran (Custom UI: QRIS / VA / Cash) -->
+      <!-- Metode Pembayaran (QRIS / Cash) -->
       <div class="space-y-3">
         <label class="block text-xs font-bold uppercase tracking-wider text-[#7D5236]">
           Metode Pembayaran
         </label>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <button
             type="button"
             @click="paymentOption = 'QRIS'"
@@ -338,22 +336,7 @@ async function submitOrder() {
           >
             <QrCode :size="18" :stroke-width="2" class="mb-2" />
             <p class="text-xs font-bold uppercase tracking-wider">QRIS</p>
-            <p class="text-[11px] mt-1 text-[#7D5236]">GoPay, OVO, DANA, M-Banking</p>
-          </button>
-
-          <button
-            type="button"
-            @click="paymentOption = 'VA'"
-            :class="[
-              'p-4 text-left rounded-xl border-2 transition-all',
-              paymentOption === 'VA'
-                ? 'border-[#59321A] bg-[#FDF8F2]'
-                : 'border-[#E5DEC9] bg-white text-[#7D5236]'
-            ]"
-          >
-            <Building2 :size="18" :stroke-width="2" class="mb-2" />
-            <p class="text-xs font-bold uppercase tracking-wider">Virtual Account</p>
-            <p class="text-[11px] mt-1 text-[#7D5236]">BRI, BNI, Mandiri, Permata</p>
+            <p class="text-[11px] mt-1 text-[#7D5236]">GoPay, OVO, DANA, ShopeePay, M-Banking</p>
           </button>
 
           <button
@@ -373,34 +356,6 @@ async function submitOrder() {
               {{ canPayCash ? 'Maks 5 pouch eceran' : 'Paket PO wajib online' }}
             </p>
           </button>
-        </div>
-
-        <!-- Pilihan Bank VA -->
-        <div v-if="paymentOption === 'VA'" class="pt-1">
-          <label class="block text-[11px] font-bold uppercase tracking-wider text-[#7D5236] mb-2">
-            Pilih Bank Virtual Account
-          </label>
-          <div class="grid grid-cols-4 gap-2">
-            <button
-              v-for="b in [
-                { k: 'bri', l: 'BRI' },
-                { k: 'bni', l: 'BNI' },
-                { k: 'mandiri', l: 'Mandiri' },
-                { k: 'permata', l: 'Permata' }
-              ]"
-              :key="b.k"
-              type="button"
-              @click="selectedBank = b.k"
-              :class="[
-                'py-2 rounded-xl border-2 text-xs font-bold uppercase transition-colors',
-                selectedBank === b.k
-                  ? 'bg-[#59321A] text-white border-[#59321A]'
-                  : 'bg-white text-[#59321A] border-[#E5DEC9]'
-              ]"
-            >
-              {{ b.l }}
-            </button>
-          </div>
         </div>
       </div>
 
@@ -444,8 +399,6 @@ async function submitOrder() {
             ? 'Memproses...'
             : paymentOption === 'CASH'
             ? 'Buat Tiket Tunai'
-            : paymentOption === 'VA'
-            ? `Buat Virtual Account ${selectedBank.toUpperCase()}`
             : 'Buat Kode QRIS'
         }}
       </button>

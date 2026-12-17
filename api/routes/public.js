@@ -315,7 +315,7 @@ router.post('/orders', async (req, res) => {
         );
       }
 
-      let paymentChannel = payment_method === 'CASH' ? 'CASH' : payment_channel;
+      let paymentChannel = payment_method === 'CASH' ? 'CASH' : 'QRIS';
       let paymentQrUrl = null;
       let paymentVaNumber = null;
       let paymentBankUsed = null;
@@ -331,53 +331,15 @@ router.post('/orders', async (req, res) => {
           phone: customer_wa.trim()
         };
 
-        if (payment_channel === 'VA') {
-          const bank = (payment_bank || 'bri').toLowerCase();
-          paymentBankUsed = bank.toUpperCase();
-          let chargePayload;
-
-          if (bank === 'permata') {
-            chargePayload = {
-              payment_type: 'permata',
-              transaction_details: txDetails,
-              customer_details: custDetails
-            };
-          } else if (bank === 'mandiri') {
-            chargePayload = {
-              payment_type: 'echannel',
-              echannel: { bill_info1: 'Pembayaran:', bill_info2: order.order_code },
-              transaction_details: txDetails,
-              customer_details: custDetails
-            };
-          } else {
-            chargePayload = {
-              payment_type: 'bank_transfer',
-              bank_transfer: { bank },
-              transaction_details: txDetails,
-              customer_details: custDetails
-            };
-          }
-
-          const chargeRes = await coreApi.charge(chargePayload);
-          if (chargeRes.va_numbers?.[0]?.va_number) {
-            paymentVaNumber = chargeRes.va_numbers[0].va_number;
-          } else if (chargeRes.permata_va_number) {
-            paymentVaNumber = chargeRes.permata_va_number;
-          } else if (chargeRes.bill_key) {
-            paymentVaNumber = `${chargeRes.bill_key} (Kode: ${chargeRes.biller_code})`;
-          }
-          paymentExpiresAt = chargeRes.expiry_time || null;
-        } else {
-          paymentChannel = 'QRIS';
-          const chargeRes = await coreApi.charge({
-            payment_type: 'qris',
-            transaction_details: txDetails,
-            customer_details: custDetails
-          });
-          const qrAction = (chargeRes.actions || []).find((a) => a.name === 'generate-qr-code');
-          paymentQrUrl = qrAction?.url || null;
-          paymentExpiresAt = chargeRes.expiry_time || null;
-        }
+        paymentChannel = 'QRIS';
+        const chargeRes = await coreApi.charge({
+          payment_type: 'qris',
+          transaction_details: txDetails,
+          customer_details: custDetails
+        });
+        const qrAction = (chargeRes.actions || []).find((a) => a.name === 'generate-qr-code');
+        paymentQrUrl = qrAction?.url || null;
+        paymentExpiresAt = chargeRes.expiry_time || null;
 
         await client.query(
           `UPDATE orders

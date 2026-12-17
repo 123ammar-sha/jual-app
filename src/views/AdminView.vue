@@ -15,8 +15,28 @@ const loginError = ref('');
 const isLoggedIn = ref(false);
 
 const activeTab = ref('summary'); // 'summary' | 'orders' | 'catalog' | 'settings'
+const summarySubTab = ref('daily'); // 'daily' | 'monthly'
+const settingsSubTab = ref('operational'); // 'operational' | 'shipping' | 'pickup' | 'users'
 const summaryDate = ref(getTomorrowDateStr());
 const copiedRecap = ref(false);
+
+const nowForMonth = new Date();
+const defaultMonthStr = `${nowForMonth.getFullYear()}-${String(nowForMonth.getMonth() + 1).padStart(2, '0')}`;
+const monthlyFilter = ref({
+  month: defaultMonthStr,
+  status: 'ALL',
+  payment_method: 'ALL',
+  delivery_method: 'ALL'
+});
+const monthlyRecap = ref({
+  month: defaultMonthStr,
+  total_revenue: 0,
+  total_orders: 0,
+  total_pouches: 0,
+  total_boxes: 0,
+  transactions: []
+});
+const loadingMonthly = ref(false);
 const summary = ref({
   selected_date: '',
   online_revenue: 0,
@@ -119,6 +139,16 @@ const pickupForm = ref({
   is_active: true
 });
 
+// Manajemen Akun Admin
+const adminUsers = ref([]);
+const currentAdminUsername = ref(localStorage.getItem('namabray_admin_username') || '');
+const userActionMsg = ref({ type: '', text: '' });
+const showUserModal = ref(false);
+const userForm = ref({ username: '', full_name: '', role: 'ADMIN', password: '' });
+const showResetModal = ref(false);
+const resetTarget = ref(null);
+const resetPasswordInput = ref('');
+
 async function apiFetch(url, options = {}) {
   const res = await fetch(url, {
     ...options,
@@ -145,6 +175,10 @@ async function handleLogin() {
     if (!res.ok) throw new Error(data.error || 'Login gagal');
     adminToken.value = data.token;
     localStorage.setItem('namabray_admin_token', data.token);
+    if (data.user?.username) {
+      currentAdminUsername.value = data.user.username;
+      localStorage.setItem('namabray_admin_username', data.user.username);
+    }
     isLoggedIn.value = true;
     await loadAll();
   } catch (err) {
@@ -154,12 +188,26 @@ async function handleLogin() {
 
 function logout() {
   localStorage.removeItem('namabray_admin_token');
+  localStorage.removeItem('namabray_admin_username');
   adminToken.value = '';
+  currentAdminUsername.value = '';
   isLoggedIn.value = false;
 }
 
 async function loadSummaryOnly() {
   summary.value = await apiFetch(`/api/admin/summary?date=${encodeURIComponent(summaryDate.value)}`);
+}
+
+async function loadMonthlyRecap() {
+  loadingMonthly.value = true;
+  try {
+    const q = new URLSearchParams(monthlyFilter.value).toString();
+    monthlyRecap.value = await apiFetch(`/api/admin/recap-monthly?${q}`);
+  } catch (err) {
+    alert(err.message || 'Gagal memuat rekap bulanan');
+  } finally {
+    loadingMonthly.value = false;
+  }
 }
 
 async function setSummaryDate(dateVal) {
@@ -224,13 +272,14 @@ async function copyRecapToWa() {
 }
 
 async function loadAll() {
-  const [sumData, ordData, prodData, bunData, setData, pickData] = await Promise.all([
+  const [sumData, ordData, prodData, bunData, setData, pickData, usersData] = await Promise.all([
     apiFetch(`/api/admin/summary?date=${encodeURIComponent(summaryDate.value)}`),
     apiFetch('/api/admin/orders'),
     apiFetch('/api/admin/products'),
     apiFetch('/api/admin/bundles'),
     apiFetch('/api/admin/settings'),
-    apiFetch('/api/admin/pickup-locations')
+    apiFetch('/api/admin/pickup-locations'),
+    apiFetch('/api/admin/users')
   ]);
   summary.value = sumData;
   orders.value = ordData.orders || [];
@@ -238,6 +287,62 @@ async function loadAll() {
   bundles.value = bunData.bundles || [];
   if (setData.settings) settingsForm.value = { ...setData.settings };
   pickupLocations.value = pickData.pickup_locations || [];
+  adminUsers.value = usersData.users || [];
+}
+
+function openNewUserModal() {
+  userActionMsg.value = { type: '', text: '' };
+  userForm.value = { username: '', full_name: '', role: 'ADMIN', password: '' };
+  showUserModal.value = true;
+}
+
+async function saveNewUser() {
+  userActionMsg.value = { type: '', text: '' };
+  try {
+    await apiFetch('/api/admin/users', {
+      method: 'POST',
+      body: JSON.stringify(userForm.value)
+    });
+    showUserModal.value = false;
+    userActionMsg.value = { type: 'ok', text: 'Akun admin baru berhasil dibuat.' };
+    await loadAll();
+  } catch (err) {
+    userActionMsg.value = { type: 'err', text: err.message };
+  }
+}
+
+function openResetPasswordModal(u) {
+  userActionMsg.value = { type: '', text: '' };
+  resetTarget.value = u;
+  resetPasswordInput.value = '';
+  showResetModal.value = true;
+}
+
+async function submitResetPassword() {
+  if (!resetTarget.value) return;
+  userActionMsg.value = { type: '', text: '' };
+  try {
+    await apiFetch(`/api/admin/users/${resetTarget.value.id}/reset-password`, {
+      method: 'PATCH',
+      body: JSON.stringify({ password: resetPasswordInput.value })
+    });
+    showResetModal.value = false;
+    userActionMsg.value = { type: 'ok', text: `Password untuk ${resetTarget.value.username} berhasil direset.` };
+  } catch (err) {
+    userActionMsg.value = { type: 'err', text: err.message };
+  }
+}
+
+async function deleteAdminUser(u) {
+  if (!window.confirm(`Hapus akun admin "${u.username}"?`)) return;
+  userActionMsg.value = { type: '', text: '' };
+  try {
+    await apiFetch(`/api/admin/users/${u.id}`, { method: 'DELETE' });
+    userActionMsg.value = { type: 'ok', text: `Akun ${u.username} berhasil dihapus.` };
+    await loadAll();
+  } catch (err) {
+    userActionMsg.value = { type: 'err', text: err.message };
+  }
 }
 
 onMounted(async () => {
@@ -637,6 +742,31 @@ async function deletePickup(id) {
 
       <!-- TAB 1: Rekap Pabrik & Kas -->
       <div v-if="activeTab === 'summary'" class="py-8 space-y-6">
+        <!-- Sub-Tab Switcher -->
+        <div class="flex gap-2">
+          <button
+            type="button"
+            @click="summarySubTab = 'daily'"
+            :class="[
+              'px-4 py-2 text-xs font-bold uppercase tracking-wider rounded-xl border transition-colors',
+              summarySubTab === 'daily' ? 'bg-[#59321A] text-white border-[#59321A]' : 'bg-white border-[#E5DEC9] text-[#59321A]'
+            ]"
+          >
+            Rekap Pabrik Harian
+          </button>
+          <button
+            type="button"
+            @click="summarySubTab = 'monthly'; loadMonthlyRecap()"
+            :class="[
+              'px-4 py-2 text-xs font-bold uppercase tracking-wider rounded-xl border transition-colors',
+              summarySubTab === 'monthly' ? 'bg-[#59321A] text-white border-[#59321A]' : 'bg-white border-[#E5DEC9] text-[#59321A]'
+            ]"
+          >
+            Rekap Bulanan
+          </button>
+        </div>
+
+        <template v-if="summarySubTab === 'daily'">
         <!-- Omzet Cards -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
           <div class="bg-white border border-[#E5DEC9] rounded-2xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
@@ -779,6 +909,117 @@ async function deletePickup(id) {
             </div>
           </div>
         </div>
+        </template>
+
+        <!-- SUB-TAB: Rekap Bulanan -->
+        <template v-else>
+          <!-- Filter Bar -->
+          <div class="bg-white border border-[#E5DEC9] rounded-2xl p-5 shadow-[0_2px_10px_rgba(0,0,0,0.04)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div>
+              <label class="block font-bold uppercase text-[#7D5236] mb-1">Bulan</label>
+              <input
+                v-model="monthlyFilter.month"
+                type="month"
+                @change="loadMonthlyRecap"
+                class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2] font-bold"
+              />
+            </div>
+            <div>
+              <label class="block font-bold uppercase text-[#7D5236] mb-1">Status Pesanan</label>
+              <select
+                v-model="monthlyFilter.status"
+                @change="loadMonthlyRecap"
+                class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2] font-bold"
+              >
+                <option value="ALL">Semua Status</option>
+                <option value="COMPLETED">COMPLETED</option>
+                <option value="READY">READY</option>
+                <option value="PENDING_CONFIRMATION">PENDING_CONFIRMATION</option>
+                <option value="CANCELLED">CANCELLED</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold uppercase text-[#7D5236] mb-1">Metode Pembayaran</label>
+              <select
+                v-model="monthlyFilter.payment_method"
+                @change="loadMonthlyRecap"
+                class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2] font-bold"
+              >
+                <option value="ALL">Semua Metode</option>
+                <option value="MIDTRANS">MIDTRANS (QRIS)</option>
+                <option value="CASH">CASH (Tunai)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold uppercase text-[#7D5236] mb-1">Metode Pengiriman</label>
+              <select
+                v-model="monthlyFilter.delivery_method"
+                @change="loadMonthlyRecap"
+                class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2] font-bold"
+              >
+                <option value="ALL">Semua Pengiriman</option>
+                <option value="PICKUP">PICKUP</option>
+                <option value="DELIVERY">DELIVERY</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- 4 Kartu Metrik Ringkas -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white border border-[#E5DEC9] rounded-2xl p-5 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-[#7D5236]">Total Omzet Lunas</p>
+              <p class="font-display text-2xl font-bold mt-1.5 tabular-nums">{{ formatIDR(monthlyRecap.total_revenue) }}</p>
+            </div>
+            <div class="bg-white border border-[#E5DEC9] rounded-2xl p-5 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-[#7D5236]">Total Pesanan</p>
+              <p class="font-display text-2xl font-bold mt-1.5 tabular-nums">{{ monthlyRecap.total_orders }}</p>
+            </div>
+            <div class="bg-white border border-[#E5DEC9] rounded-2xl p-5 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-[#7D5236]">Total Pouch Terjual</p>
+              <p class="font-display text-2xl font-bold mt-1.5 tabular-nums">{{ monthlyRecap.total_pouches }}</p>
+            </div>
+            <div class="bg-white border border-[#E5DEC9] rounded-2xl p-5 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-[#7D5236]">Total Kardus Terjual</p>
+              <p class="font-display text-2xl font-bold mt-1.5 tabular-nums">{{ monthlyRecap.total_boxes }}</p>
+            </div>
+          </div>
+
+          <!-- Tabel Transaksi -->
+          <div class="bg-white border border-[#E5DEC9] rounded-2xl overflow-hidden shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+            <div v-if="loadingMonthly" class="p-8 text-center text-xs font-bold text-[#7D5236]">
+              Memuat rekap bulanan...
+            </div>
+            <div v-else-if="monthlyRecap.transactions.length === 0" class="p-8 text-center text-sm text-[#7D5236]">
+              Tidak ada transaksi yang cocok dengan filter ini.
+            </div>
+            <div v-else class="overflow-x-auto">
+              <table class="w-full text-left text-xs whitespace-nowrap">
+                <thead class="bg-[#FDF8F2] border-b border-[#E5DEC9] text-[#7D5236] uppercase">
+                  <tr>
+                    <th class="px-4 py-3 font-bold">Tanggal</th>
+                    <th class="px-4 py-3 font-bold">Kode Order</th>
+                    <th class="px-4 py-3 font-bold">Pelanggan</th>
+                    <th class="px-4 py-3 font-bold">Bayar</th>
+                    <th class="px-4 py-3 font-bold">Kirim</th>
+                    <th class="px-4 py-3 font-bold">Total</th>
+                    <th class="px-4 py-3 font-bold">Status</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#E5DEC9]">
+                  <tr v-for="tx in monthlyRecap.transactions" :key="tx.id" class="hover:bg-[#FDF8F2]/60">
+                    <td class="px-4 py-3 tabular-nums">{{ String(tx.created_at).slice(0, 10) }}</td>
+                    <td class="px-4 py-3 font-bold tabular-nums">{{ tx.order_code }}</td>
+                    <td class="px-4 py-3">{{ tx.customer_name }}</td>
+                    <td class="px-4 py-3">{{ tx.payment_method }} ({{ tx.payment_status }})</td>
+                    <td class="px-4 py-3">{{ tx.delivery_method }}</td>
+                    <td class="px-4 py-3 font-bold tabular-nums">{{ formatIDR(tx.total_amount) }}</td>
+                    <td class="px-4 py-3 font-bold">{{ tx.order_status }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </template>
       </div>
 
       <!-- TAB 2: Pesanan & WA Sender -->
@@ -1078,16 +1319,37 @@ async function deletePickup(id) {
         </div>
       </div>
 
-      <!-- TAB 4: Pengaturan Toko & Pickup -->
-      <div v-if="activeTab === 'settings'" class="py-8 space-y-10">
-        <!-- Store Settings -->
+      <!-- TAB 4: Pengaturan Toko & Pickup (Sub-Tab Horizontal) -->
+      <div v-if="activeTab === 'settings'" class="py-8 space-y-6">
+        <div class="flex flex-wrap gap-2">
+          <button
+            v-for="st in [
+              { k: 'operational', l: 'Operasional & PO' },
+              { k: 'shipping', l: 'Ongkir & Peta' },
+              { k: 'pickup', l: 'Lokasi Pickup' },
+              { k: 'users', l: 'Manajemen Akun Admin' }
+            ]"
+            :key="st.k"
+            type="button"
+            @click="settingsSubTab = st.k"
+            :class="[
+              'px-4 py-2 text-xs font-bold uppercase tracking-wider rounded-xl border transition-colors',
+              settingsSubTab === st.k ? 'bg-[#59321A] text-white border-[#59321A]' : 'bg-white border-[#E5DEC9] text-[#59321A]'
+            ]"
+          >
+            {{ st.l }}
+          </button>
+        </div>
+
+        <!-- Sub-Tab 1: Operasional & PO -->
         <form
+          v-if="settingsSubTab === 'operational'"
           @submit.prevent="saveSettings"
           class="bg-white border border-[#E5DEC9] rounded-2xl p-6 space-y-5 shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
         >
           <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[#E5DEC9] pb-4">
             <div>
-              <h2 class="font-display text-2xl font-bold">Jadwal PO & WhatsApp Admin</h2>
+              <h2 class="font-display text-2xl font-bold">Operasional & PO Harian</h2>
               <p class="text-xs text-[#7D5236]">Perubahan langsung tampil di halaman katalog pelanggan.</p>
             </div>
             <label class="inline-flex items-center gap-2 cursor-pointer">
@@ -1098,7 +1360,7 @@ async function deletePickup(id) {
             </label>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
             <div>
               <label class="block text-xs font-bold uppercase mb-1">Nomor WA Admin</label>
               <input v-model="settingsForm.admin_wa" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
@@ -1117,7 +1379,6 @@ async function deletePickup(id) {
             </div>
           </div>
 
-          <!-- Jadwal Buka/Tutup Otomatis Harian & Sesi Jam -->
           <div class="border-t border-[#E5DEC9] pt-5 space-y-4 text-sm">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -1130,7 +1391,7 @@ async function deletePickup(id) {
               </label>
             </div>
 
-            <div class="grid grid-cols-2 gap-3 max-w-md">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-lg">
               <div>
                 <label class="block text-xs font-bold uppercase mb-1">Jam Buka PO (WIB)</label>
                 <input v-model="settingsForm.po_open_time" type="time" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
@@ -1181,44 +1442,6 @@ async function deletePickup(id) {
             />
           </div>
 
-          <!-- Pengaturan Titik Awal & Tarif Ongkir -->
-          <div class="border-t border-[#E5DEC9] pt-5 space-y-4 text-sm">
-            <div>
-              <h3 class="font-display text-xl font-bold">Pengaturan Titik Awal & Tarif Ongkir</h3>
-              <p class="text-xs text-[#7D5236]">Titik pusat kurir dan rumus perhitungan jarak otomatis.</p>
-            </div>
-
-            <MapPicker
-              :lat="Number(settingsForm.origin_lat ?? -7.5666)"
-              :lng="Number(settingsForm.origin_lng ?? 110.8167)"
-              @update:coords="({ lat, lng }) => { settingsForm.origin_lat = lat; settingsForm.origin_lng = lng; }"
-            />
-
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div>
-                <label class="block text-xs font-bold uppercase mb-1">Tarif Dasar (Rp)</label>
-                <input v-model.number="settingsForm.base_delivery_fee" type="number" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
-              </div>
-              <div>
-                <label class="block text-xs font-bold uppercase mb-1">Jarak Dasar (km)</label>
-                <input v-model.number="settingsForm.free_radius_km" type="number" step="0.5" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
-              </div>
-              <div>
-                <label class="block text-xs font-bold uppercase mb-1">Tarif / km (Rp)</label>
-                <input v-model.number="settingsForm.price_per_km" type="number" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
-              </div>
-              <div>
-                <label class="block text-xs font-bold uppercase mb-1">Maks Jarak (km)</label>
-                <input v-model.number="settingsForm.max_delivery_km" type="number" step="0.5" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
-              </div>
-            </div>
-
-            <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-bold">
-              <input v-model="settingsForm.free_shipping_bundle" type="checkbox" class="w-4 h-4 accent-[#59321A]" />
-              <span>Gratis Ongkir Khusus Pembelian Paket PO Kardus</span>
-            </label>
-          </div>
-
           <div class="flex items-center gap-4">
             <button
               type="submit"
@@ -1230,8 +1453,60 @@ async function deletePickup(id) {
           </div>
         </form>
 
-        <!-- Pickup Locations -->
-        <div class="space-y-4">
+        <!-- Sub-Tab 2: Ongkir & Peta -->
+        <form
+          v-if="settingsSubTab === 'shipping'"
+          @submit.prevent="saveSettings"
+          class="bg-white border border-[#E5DEC9] rounded-2xl p-6 space-y-5 shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
+        >
+          <div>
+            <h2 class="font-display text-2xl font-bold">Pengaturan Titik Awal & Tarif Ongkir</h2>
+            <p class="text-xs text-[#7D5236]">Titik pusat kurir dan rumus perhitungan jarak otomatis.</p>
+          </div>
+
+          <MapPicker
+            :lat="Number(settingsForm.origin_lat ?? -7.5666)"
+            :lng="Number(settingsForm.origin_lng ?? 110.8167)"
+            @update:coords="({ lat, lng }) => { settingsForm.origin_lat = lat; settingsForm.origin_lng = lng; }"
+          />
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Tarif Dasar (Rp)</label>
+              <input v-model.number="settingsForm.base_delivery_fee" type="number" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Jarak Dasar (km)</label>
+              <input v-model.number="settingsForm.free_radius_km" type="number" step="0.5" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Tarif / km (Rp)</label>
+              <input v-model.number="settingsForm.price_per_km" type="number" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Maks Jarak (km)</label>
+              <input v-model.number="settingsForm.max_delivery_km" type="number" step="0.5" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
+            </div>
+          </div>
+
+          <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-bold">
+            <input v-model="settingsForm.free_shipping_bundle" type="checkbox" class="w-4 h-4 accent-[#59321A]" />
+            <span>Gratis Ongkir Khusus Pembelian Paket PO Kardus</span>
+          </label>
+
+          <div class="flex items-center gap-4">
+            <button
+              type="submit"
+              class="bg-[#59321A] text-white rounded-xl px-6 py-3 text-xs font-bold uppercase tracking-wider"
+            >
+              Simpan Tarif Ongkir
+            </button>
+            <span v-if="settingsSaved" class="text-xs font-bold text-green-700">Tersimpan!</span>
+          </div>
+        </form>
+
+        <!-- Sub-Tab 3: Pickup Locations -->
+        <div v-if="settingsSubTab === 'pickup'" class="space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 class="font-display text-2xl font-bold">Lokasi Pickup / Store Offline</h2>
@@ -1274,6 +1549,77 @@ async function deletePickup(id) {
                     type="button"
                     @click="deletePickup(loc.id)"
                     class="inline-flex items-center gap-1 border border-red-200 text-red-700 rounded-xl px-3 py-1.5 text-xs font-bold bg-white"
+                  >
+                    <Trash2 :size="13" :stroke-width="2" />
+                    <span>Hapus</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-Tab 4: Manajemen Akun Admin -->
+        <div v-if="settingsSubTab === 'users'" class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 class="font-display text-2xl font-bold">Manajemen Akun Admin</h2>
+              <p class="text-xs text-[#7D5236]">Kelola akun pengelola dashboard dan reset password.</p>
+            </div>
+            <button
+              type="button"
+              @click="openNewUserModal"
+              class="inline-flex items-center gap-2 bg-[#59321A] text-white rounded-xl px-5 py-2.5 text-xs font-bold uppercase tracking-wider"
+            >
+              <Plus :size="16" :stroke-width="2" />
+              <span>Tambah Akun Admin</span>
+            </button>
+          </div>
+
+          <p
+            v-if="userActionMsg.text"
+            :class="[
+              'text-xs font-bold px-4 py-2.5 rounded-xl border',
+              userActionMsg.type === 'err'
+                ? 'bg-red-50 text-red-700 border-red-200'
+                : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+            ]"
+          >
+            {{ userActionMsg.text }}
+          </p>
+
+          <div class="bg-white border border-[#E5DEC9] rounded-2xl overflow-hidden shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+            <div v-if="adminUsers.length === 0" class="p-8 text-center text-sm text-[#7D5236]">
+              Belum ada data akun admin.
+            </div>
+            <div v-else class="divide-y divide-[#E5DEC9]">
+              <div
+                v-for="u in adminUsers"
+                :key="u.id"
+                class="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4"
+              >
+                <div>
+                  <p class="font-display text-lg font-bold">
+                    {{ u.full_name }}
+                    <span class="text-xs font-sans font-bold bg-[#F5EBE0] text-[#59321A] px-2 py-0.5 rounded-lg ml-1.5">
+                      {{ u.role }}
+                    </span>
+                  </p>
+                  <p class="text-xs text-[#7D5236]">@{{ u.username }}</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    @click="openResetPasswordModal(u)"
+                    class="border border-[#E5DEC9] rounded-xl px-3 py-1.5 text-xs font-bold bg-white hover:bg-[#FDF8F2]"
+                  >
+                    Reset Password
+                  </button>
+                  <button
+                    v-if="u.username !== currentAdminUsername"
+                    type="button"
+                    @click="deleteAdminUser(u)"
+                    class="inline-flex items-center gap-1 border border-red-200 text-red-700 rounded-xl px-3 py-1.5 text-xs font-bold bg-white hover:bg-red-50"
                   >
                     <Trash2 :size="13" :stroke-width="2" />
                     <span>Hapus</span>
@@ -1499,6 +1845,68 @@ async function deletePickup(id) {
             </div>
             <button type="submit" class="w-full bg-[#59321A] text-white rounded-xl py-3 text-xs font-bold uppercase tracking-wider">
               Simpan Lokasi
+            </button>
+          </form>
+        </div>
+      </div>
+    </Teleport>
+
+    <!-- Modal Tambah Akun Admin -->
+    <Teleport to="body">
+      <div v-if="showUserModal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="fixed inset-0 bg-black/45 backdrop-blur-[2px]" @click="showUserModal = false" />
+        <div class="relative z-10 w-full max-w-md bg-white border border-[#E5DEC9] rounded-2xl shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-[#E5DEC9] bg-[#FDF8F2] flex items-center justify-between">
+            <h3 class="font-display text-xl font-bold">Tambah Akun Admin</h3>
+            <button type="button" @click="showUserModal = false" class="border border-[#E5DEC9] rounded-xl p-1.5 bg-white">
+              <X :size="16" :stroke-width="2" />
+            </button>
+          </div>
+          <form @submit.prevent="saveNewUser" class="p-5 space-y-4 text-sm">
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Username</label>
+              <input v-model="userForm.username" required placeholder="Contoh: kasir1" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Nama Lengkap</label>
+              <input v-model="userForm.full_name" required placeholder="Contoh: Budi Santoso" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Role</label>
+              <input v-model="userForm.role" required placeholder="ADMIN" class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Password (min. 6 karakter)</label>
+              <input v-model="userForm.password" type="password" minlength="6" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
+            </div>
+            <p v-if="userActionMsg.type === 'err'" class="text-xs font-bold text-red-700">{{ userActionMsg.text }}</p>
+            <button type="submit" class="w-full bg-[#59321A] text-white rounded-xl py-3 text-xs font-bold uppercase tracking-wider">
+              Buat Akun Admin
+            </button>
+          </form>
+        </div>
+      </div>
+    </Teleport>
+
+    <!-- Modal Reset Password Admin -->
+    <Teleport to="body">
+      <div v-if="showResetModal && resetTarget" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="fixed inset-0 bg-black/45 backdrop-blur-[2px]" @click="showResetModal = false" />
+        <div class="relative z-10 w-full max-w-md bg-white border border-[#E5DEC9] rounded-2xl shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-[#E5DEC9] bg-[#FDF8F2] flex items-center justify-between">
+            <h3 class="font-display text-xl font-bold">Reset Password ({{ resetTarget.username }})</h3>
+            <button type="button" @click="showResetModal = false" class="border border-[#E5DEC9] rounded-xl p-1.5 bg-white">
+              <X :size="16" :stroke-width="2" />
+            </button>
+          </div>
+          <form @submit.prevent="submitResetPassword" class="p-5 space-y-4 text-sm">
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Password Baru (min. 6 karakter)</label>
+              <input v-model="resetPasswordInput" type="password" minlength="6" required class="w-full border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2]" />
+            </div>
+            <p v-if="userActionMsg.type === 'err'" class="text-xs font-bold text-red-700">{{ userActionMsg.text }}</p>
+            <button type="submit" class="w-full bg-[#59321A] text-white rounded-xl py-3 text-xs font-bold uppercase tracking-wider">
+              Simpan Password Baru
             </button>
           </form>
         </div>

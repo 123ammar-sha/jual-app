@@ -2,7 +2,8 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRoute } from 'vue-router';
 import QrcodeVue from 'qrcode.vue';
-import { MessageCircle, RefreshCw, XCircle, Download, Copy, Check, Clock, Calendar } from 'lucide-vue-next';
+import { toPng } from 'html-to-image';
+import { MessageCircle, RefreshCw, XCircle, Download, Copy, Check, Clock, Calendar, ImageDown } from 'lucide-vue-next';
 import { formatIDR } from '../stores/cart.js';
 import { BRAND_NAME } from '../stores/settings.js';
 import { formatDateID } from '../utils/schedule.js';
@@ -15,6 +16,8 @@ const errorMsg = ref('');
 const cancelling = ref(false);
 const copiedVa = ref(false);
 const countdownText = ref('');
+const receiptCardRef = ref(null);
+const downloadingPng = ref(false);
 
 let pollTimer = null;
 let countdownTimer = null;
@@ -94,6 +97,26 @@ async function downloadQris() {
   }
 }
 
+async function downloadReceiptPng() {
+  if (!receiptCardRef.value || !ticket.value) return;
+  downloadingPng.value = true;
+  try {
+    const dataUrl = await toPng(receiptCardRef.value, {
+      backgroundColor: '#FFFFFF',
+      pixelRatio: 2,
+      cacheBust: true
+    });
+    const link = document.createElement('a');
+    link.download = `nota-${ticket.value.order_code}.png`;
+    link.href = dataUrl;
+    link.click();
+  } catch (err) {
+    alert('Gagal mengunduh gambar nota: ' + (err?.message || 'Error'));
+  } finally {
+    downloadingPng.value = false;
+  }
+}
+
 async function cancelOrder() {
   if (!ticket.value) return;
   if (!window.confirm('Yakin ingin membatalkan pesanan ini?')) return;
@@ -145,10 +168,11 @@ const adminWaLink = computed(() => {
       <p class="font-display text-xl font-bold">{{ errorMsg }}</p>
     </div>
 
-    <div
-      v-else-if="ticket"
-      class="max-w-md mx-auto bg-white border-2 border-[#59321A] rounded-2xl p-6 sm:p-8 shadow-sm"
-    >
+    <div v-else-if="ticket" class="max-w-md mx-auto space-y-4">
+      <div
+        ref="receiptCardRef"
+        class="bg-white border-2 border-[#59321A] rounded-2xl p-6 sm:p-8 shadow-sm"
+      >
       <div class="text-center border-b border-dashed border-[#E5DEC9] pb-6">
         <p class="font-display text-3xl font-bold tracking-wide">{{ BRAND_NAME }}</p>
         <p class="text-[11px] font-bold uppercase tracking-wider text-[#7D5236] mt-1">
@@ -334,6 +358,18 @@ const adminWaLink = computed(() => {
       <p class="mt-4 text-xs text-center text-[#7D5236]">
         Simpan atau screenshot halaman ini sebagai bukti pengambilan pesanan.
       </p>
+      </div>
+
+      <!-- Tombol Download Nota PNG (di luar area kartu nota) -->
+      <button
+        type="button"
+        :disabled="downloadingPng"
+        @click="downloadReceiptPng"
+        class="w-full inline-flex items-center justify-center gap-2 bg-[#59321A] hover:bg-[#704022] text-white rounded-xl py-3.5 text-xs font-bold uppercase tracking-wider shadow-sm transition-colors disabled:opacity-60"
+      >
+        <ImageDown :size="16" :stroke-width="2" />
+        <span>{{ downloadingPng ? 'Menyiapkan Gambar...' : 'Download Nota (PNG)' }}</span>
+      </button>
     </div>
   </div>
 </template>
