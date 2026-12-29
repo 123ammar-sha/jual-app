@@ -1,6 +1,7 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
 import { Html5Qrcode } from 'html5-qrcode';
+import Chart from 'chart.js/auto';
 import { Plus, Pencil, Trash2, Upload, X, MapPin, Copy, Check, Calendar } from 'lucide-vue-next';
 import MapViewerModal from '../components/MapViewerModal.vue';
 import MapPicker from '../components/MapPicker.vue';
@@ -37,6 +38,16 @@ const monthlyRecap = ref({
   transactions: []
 });
 const loadingMonthly = ref(false);
+
+// BI Analytics State
+const biMonth = ref(defaultMonthStr);
+const biTargetRevenue = ref(5000000);
+const biData = ref(null);
+const loadingBi = ref(false);
+const trendChartCanvas = ref(null);
+const categoryChartCanvas = ref(null);
+let trendChartInstance = null;
+let categoryChartInstance = null;
 const summary = ref({
   selected_date: '',
   online_revenue: 0,
@@ -207,6 +218,88 @@ async function loadMonthlyRecap() {
     alert(err.message || 'Gagal memuat rekap bulanan');
   } finally {
     loadingMonthly.value = false;
+  }
+}
+
+function renderBiCharts() {
+  if (!biData.value) return;
+  if (trendChartInstance) {
+    trendChartInstance.destroy();
+    trendChartInstance = null;
+  }
+  if (categoryChartInstance) {
+    categoryChartInstance.destroy();
+    categoryChartInstance = null;
+  }
+
+  if (trendChartCanvas.value) {
+    const labels = biData.value.time_trend.map((t) => t.date.slice(5));
+    const revenues = biData.value.time_trend.map((t) => t.revenue);
+    trendChartInstance = new Chart(trendChartCanvas.value, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Omzet Harian (Rp)',
+            data: revenues,
+            borderColor: '#59321A',
+            backgroundColor: 'rgba(89, 50, 26, 0.12)',
+            fill: true,
+            tension: 0.35,
+            borderWidth: 2
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } }
+      }
+    });
+  }
+
+  if (categoryChartCanvas.value) {
+    const cat = biData.value.category_comparison;
+    categoryChartInstance = new Chart(categoryChartCanvas.value, {
+      type: 'doughnut',
+      data: {
+        labels: ['Satuan (Pouch)', 'Paket Kardus', 'QRIS (Tx)', 'Cash (Tx)'],
+        datasets: [
+          {
+            data: [
+              cat.retail_pouch.revenue,
+              cat.bundle_box.revenue,
+              cat.payment_method.QRIS * 10000,
+              cat.payment_method.CASH * 10000
+            ],
+            backgroundColor: ['#59321A', '#B86B35', '#D9A066', '#E5DEC9'],
+            borderWidth: 1
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false
+      }
+    });
+  }
+}
+
+async function loadBiAnalytics() {
+  loadingBi.value = true;
+  try {
+    const q = new URLSearchParams({
+      month: biMonth.value,
+      target_revenue: String(biTargetRevenue.value || 0)
+    }).toString();
+    biData.value = await apiFetch(`/api/admin/bi-analytics?${q}`);
+    await nextTick();
+    renderBiCharts();
+  } catch (err) {
+    alert(err.message || 'Gagal memuat BI Analytics');
+  } finally {
+    loadingBi.value = false;
   }
 }
 
@@ -722,13 +815,14 @@ async function deletePickup(id) {
         <button
           v-for="t in [
             { k: 'summary', l: 'Rekap Pabrik & Kas' },
+            { k: 'bi', l: 'BI Analytics' },
             { k: 'orders', l: 'Pesanan & WA Sender' },
             { k: 'catalog', l: 'Produk & Paket' },
             { k: 'settings', l: 'Pengaturan Toko & Pickup' }
           ]"
           :key="t.k"
           type="button"
-          @click="activeTab = t.k"
+          @click="activeTab = t.k; if (t.k === 'bi' && !biData) loadBiAnalytics();"
           :class="[
             'px-4 py-2.5 text-xs font-bold uppercase tracking-wider border rounded-xl transition-colors whitespace-nowrap',
             activeTab === t.k
@@ -1017,6 +1111,171 @@ async function deletePickup(id) {
                   </tr>
                 </tbody>
               </table>
+            </div>
+          </div>
+        </template>
+      </div>
+
+      <!-- TAB BI ANALYTICS & DATA MINING -->
+      <div v-if="activeTab === 'bi'" class="py-8 space-y-6">
+        <div class="bg-white border border-[#E5DEC9] rounded-2xl p-5 shadow-[0_2px_10px_rgba(0,0,0,0.04)] flex flex-wrap items-end justify-between gap-4">
+          <div class="flex flex-wrap gap-4 text-xs">
+            <div>
+              <label class="block font-bold uppercase text-[#7D5236] mb-1">Bulan Analisis</label>
+              <input
+                v-model="biMonth"
+                type="month"
+                @change="loadBiAnalytics"
+                class="border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2] font-bold"
+              />
+            </div>
+            <div>
+              <label class="block font-bold uppercase text-[#7D5236] mb-1">Target Omzet Bulanan (Rp)</label>
+              <input
+                v-model.number="biTargetRevenue"
+                type="number"
+                step="100000"
+                @change="loadBiAnalytics"
+                class="border border-[#E5DEC9] rounded-xl px-3 py-2 bg-[#FDF8F2] font-bold tabular-nums"
+              />
+            </div>
+          </div>
+          <button
+            type="button"
+            @click="loadBiAnalytics"
+            class="bg-[#59321A] text-white rounded-xl px-5 py-2.5 text-xs font-bold uppercase tracking-wider"
+          >
+            {{ loadingBi ? 'Memuat...' : 'Refresh Analisis' }}
+          </button>
+        </div>
+
+        <div v-if="loadingBi && !biData" class="p-10 text-center text-sm text-[#7D5236]">
+          Menghitung metrik Business Intelligence...
+        </div>
+
+        <template v-else-if="biData">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white border border-[#E5DEC9] rounded-2xl p-5 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-[#7D5236]">Total Transaksi</p>
+              <p class="font-display text-3xl font-bold mt-1.5 tabular-nums">{{ biData.total_transactions }}</p>
+              <p class="text-[11px] text-[#7D5236] mt-1">Completion Rate: {{ biData.kpi.completion_rate }}%</p>
+            </div>
+            <div class="bg-white border border-[#E5DEC9] rounded-2xl p-5 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-[#7D5236]">Total Pendapatan</p>
+              <p class="font-display text-2xl font-bold mt-1.5 tabular-nums">{{ formatIDR(biData.total_revenue) }}</p>
+              <p class="text-[11px] text-[#7D5236] mt-1">
+                Satuan: {{ formatIDR(biData.category_comparison.retail_pouch.revenue) }}
+              </p>
+            </div>
+            <div class="bg-white border border-[#E5DEC9] rounded-2xl p-5 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-[#7D5236]">Average Order Value (AOV)</p>
+              <p class="font-display text-2xl font-bold mt-1.5 tabular-nums">{{ formatIDR(biData.kpi.average_order_value) }}</p>
+              <p class="text-[11px] text-[#7D5236] mt-1">Rata-rata belanja per transaksi</p>
+            </div>
+            <div class="bg-white border border-[#E5DEC9] rounded-2xl p-5 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+              <div class="flex justify-between items-center">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-[#7D5236]">Target KPI</p>
+                <span class="text-xs font-bold text-[#B86B35] tabular-nums">{{ biData.kpi.achievement_percentage }}%</span>
+              </div>
+              <div class="w-full h-3 bg-[#F5EBE0] rounded-full overflow-hidden mt-3">
+                <div
+                  class="h-full bg-[#59321A] rounded-full transition-all duration-500"
+                  :style="{ width: `${Math.min(100, biData.kpi.achievement_percentage)}%` }"
+                />
+              </div>
+              <p class="text-[11px] text-[#7D5236] mt-2 tabular-nums">
+                Target: {{ formatIDR(biData.kpi.target_revenue) }}
+              </p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 bg-white border border-[#E5DEC9] rounded-2xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+              <h3 class="font-display text-lg font-bold mb-4">Tren Omzet Harian</h3>
+              <div class="h-64">
+                <canvas ref="trendChartCanvas" />
+              </div>
+            </div>
+            <div class="bg-white border border-[#E5DEC9] rounded-2xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+              <h3 class="font-display text-lg font-bold mb-4">Kategori & Metode Bayar</h3>
+              <div class="h-64">
+                <canvas ref="categoryChartCanvas" />
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white border border-[#E5DEC9] rounded-2xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+              <h3 class="font-display text-xl font-bold mb-4">Top 5 Produk & Paket Terlaris</h3>
+              <div v-if="biData.top_products.length === 0" class="text-xs text-[#7D5236]">
+                Belum ada data penjualan pada bulan ini.
+              </div>
+              <div v-else class="divide-y divide-[#E5DEC9] text-xs sm:text-sm">
+                <div
+                  v-for="(tp, idx) in biData.top_products"
+                  :key="tp.name"
+                  class="py-3 flex items-center justify-between gap-3"
+                >
+                  <span class="font-medium">{{ idx + 1 }}. {{ tp.name }}</span>
+                  <div class="text-right shrink-0 tabular-nums">
+                    <span class="font-bold block">{{ tp.qty_sold }} pcs</span>
+                    <span class="text-[11px] text-[#7D5236]">{{ formatIDR(tp.revenue) }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-white border border-[#E5DEC9] rounded-2xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)] space-y-5">
+              <h3 class="font-display text-xl font-bold">Analisis Data Mining</h3>
+
+              <div>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-[#7D5236] mb-2">
+                  Segmentasi Pelanggan (RFM)
+                </p>
+                <div class="grid grid-cols-3 gap-2 text-center text-xs">
+                  <div class="bg-[#FDF8F2] border border-[#E5DEC9] rounded-xl p-2.5">
+                    <p class="font-bold text-lg tabular-nums">{{ biData.data_mining.customer_segmentation.loyal }}</p>
+                    <p class="text-[#7D5236]">Loyal</p>
+                  </div>
+                  <div class="bg-[#FDF8F2] border border-[#E5DEC9] rounded-xl p-2.5">
+                    <p class="font-bold text-lg tabular-nums">{{ biData.data_mining.customer_segmentation.potential }}</p>
+                    <p class="text-[#7D5236]">Potensial</p>
+                  </div>
+                  <div class="bg-[#FDF8F2] border border-[#E5DEC9] rounded-xl p-2.5">
+                    <p class="font-bold text-lg tabular-nums">{{ biData.data_mining.customer_segmentation.new_customer }}</p>
+                    <p class="text-[#7D5236]">Baru</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="bg-[#F5EBE0] border border-[#E5DEC9] rounded-xl p-3.5 text-xs">
+                <p class="font-bold uppercase tracking-wider text-[#7D5236]">Proyeksi Omzet Akhir Bulan</p>
+                <p class="font-display text-2xl font-bold mt-1 tabular-nums text-[#59321A]">
+                  {{ formatIDR(biData.data_mining.projection.projected_month_end_revenue) }}
+                </p>
+                <p class="text-[#7D5236] mt-0.5 tabular-nums">
+                  Rata-rata harian: {{ formatIDR(biData.data_mining.projection.daily_moving_avg) }}/hari
+                </p>
+              </div>
+
+              <div>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-[#7D5236] mb-2">
+                  Pola Kombinasi (Sering Dibeli Bersamaan)
+                </p>
+                <div v-if="biData.data_mining.market_basket.length === 0" class="text-xs text-[#7D5236]">
+                  Belum ada pasangan produk yang cukup.
+                </div>
+                <div v-else class="space-y-1.5 text-xs">
+                  <div
+                    v-for="mb in biData.data_mining.market_basket"
+                    :key="mb.pair"
+                    class="flex justify-between bg-[#FDF8F2] border border-[#E5DEC9] rounded-lg px-3 py-1.5"
+                  >
+                    <span>{{ mb.pair }}</span>
+                    <span class="font-bold tabular-nums">{{ mb.count }}×</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </template>
