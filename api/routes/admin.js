@@ -279,6 +279,191 @@ router.get('/recap-monthly', async (req, res) => {
   }
 });
 
+// GET /api/admin/bi-analytics?month=YYYY-MM&target_revenue=5000000
+router.get('/bi-analytics', async (req, res) => {
+  try {
+    const now = new Date();
+    const defaultMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const month = (req.query.month || defaultMonth).toString().trim();
+    const targetRevenue = Math.max(0, Number(req.query.target_revenue || 5000000));
+
+    // Ambil seluruh order pada bulan tersebut untuk completion_rate & transaksi valid
+    const allMonthOrdersRes = await query(
+      `SELECT id, order_code, customer_name, delivery_method, payment_method,
+              payment_status, order_status, total_amount,
+              TO_CHAR(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') AS day_str
+       FROM orders
+       WHERE TO_CHAR(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM') = $1
+       ORDER BY created_at ASC`,
+      [month]
+    );
+
+    const allMonthOrders = allMonthOrdersRes.rows;
+    const validOrders = allMonthOrders.filter(
+      (o) =>
+        o.payment_status === 'PAID' ||
+        o.order_status === 'READY' ||
+        o.order_status === 'COMPLETED'
+    );
+
+    const totalTransactions = validOrders.length;
+    const totalRevenue = validOrders.reduce((acc, o) => acc + Number(o.total_amount || 0), 0);
+    const completedCount = allMonthOrders.filter((o) => o.order_status === 'COMPLETED').length;
+    const completionRate =
+      allMonthOrders.length > 0 ? Math.round((completedCount / allMonthOrders.length) * 100) : 0;
+
+    // 3. Time Trend (Harian)
+    const trendMap = new Map();
+    for (const o of validOrders) {
+      if (!trendMap.has(o.day_str)) {
+        trendMap.set(o.day_str, { date: o.day_str, revenue: 0, transactions: 0 });
+      }
+      const entry = trendMap.get(o.day_str);
+      entry.revenue += Number(o.total_amount || 0);
+      entry.transactions += 1;
+    }
+    const timeTrend = [...trendMap.values()].sort((a, b) => a.date.localeCompare(b.date));
+
+    // 4. Category Comparison & Payment/Delivery Distribution
+    const paymentDist = { QRIS: 0, CASH: 0 };
+    const deliveryDist = { PICKUP: 0, DELIVERY: 0 };
+    for (const o of validOrders) {
+      if (o.payment_method === 'CASH') paymentDist.CASH += 1;
+      else paymentDist.QRIS += 1;
+      if (o.delivery_method === 'DELIVERY') deliveryDist.DELIVERY += 1;
+      else deliveryDist.PICKUP += 1;
+    }
+
+    const validIds = validOrders.map((o) => o.id);
+    const retailPouch = { units: 0, revenue: 0 };
+    const bundleBox = { units: 0, revenue: 0 };
+    const productStats = new Map();
+    const basketByOrder = new Map();
+
+    if (validIds.length > 0) {
+      const itemsRes = await query(
+        `SELECT order_id, product_name, bundle_label, quantity, price_each
+         FROM order_items
+         WHERE order_id = ANY($1::uuid[])`,
+        [validIds]
+      );
+
+      const seenBoxes = new Set();
+      for (const it of itemsRes.rows) {
+        const qty = Number(it.quantity || 0);
+        const rev = qty * Number(it.price_each || 0);
+
+        if (it.bundle_label) {
+          bundleBox.revenue += rev;
+          const boxKey = `${it.order_id}::${it.bundle_label}`;
+          if (!seenBoxes.has(boxKey)) {
+            seenBoxes.add(boxKey);
+            bundleBox.units += 1;
+          }
+        } else {
+          retailPouch.units += qty;
+          retailPouch.revenue += rev;
+        }
+
+        const label = it.bundle_label ? `${it.product_name} (${it.bundle_label})` : it.product_name;
+        if (!productStats.has(label)) {
+          productStats.set(label, { name: label, qty_sold: 0, revenue: 0 });
+        }
+        const ps = productStats.get(label);
+        ps.qty_sold += qty;
+        ps.revenue += rev;
+
+        if (!basketByOrder.has(it.order_id)) basketByOrder.set(it.order_id, new Set());
+        basketByOrder.get(it.order_id).add(it.product_name);
+      }
+    }
+
+    // 5. Top 5 Products
+    const topProducts = [...productStats.values()]
+      .sort((a, b) => b.qty_sold - a.qty_sold)
+      .slice(0, 5);
+
+    // 6. Data Mining
+    // 6a. Customer Segmentation (RFM rule-based)
+    const custMap = new Map();
+    for (const o of validOrders) {
+      const key = (o.customer_name || 'Tamu').trim().toLowerCase();
+      if (!custMap.has(key)) custMap.set(key, { freq: 0, spend: 0 });
+      const c = custMap.get(key);
+      c.freq += 1;
+      c.spend += Number(o.total_amount || 0);
+    }
+    const segmentation = { loyal: 0, potential: 0, new_customer: 0 };
+    for (const c of custMap.values()) {
+      if (c.freq >= 3 || c.spend >= 300000) segmentation.loyal += 1;
+      else if (c.freq === 2 || c.spend >= 100000) segmentation.potential += 1;
+      else segmentation.new_customer += 1;
+    }
+
+    // 6b. Projection (Moving Average)
+    const [yr, mo] = month.split('-').map(Number);
+    const daysInMonth = yr && mo ? new Date(yr, mo, 0).getDate() : 30;
+    const activeDays = Math.max(1, timeTrend.length);
+    const dailyMovingAvg = Math.round(totalRevenue / activeDays);
+    const projectedMonthEndRevenue = dailyMovingAvg * daysInMonth;
+
+    // 6c. Market Basket (Pasangan varian yang sering dibeli bersamaan)
+    const pairCounts = new Map();
+    for (const prodSet of basketByOrder.values()) {
+      const arr = [...prodSet].sort();
+      for (let i = 0; i < arr.length; i++) {
+        for (let j = i + 1; j < arr.length; j++) {
+          const pair = `${arr[i]} + ${arr[j]}`;
+          pairCounts.set(pair, (pairCounts.get(pair) || 0) + 1);
+        }
+      }
+    }
+    const marketBasket = [...pairCounts.entries()]
+      .map(([pair, count]) => ({ pair, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+
+    // 7. KPI
+    const aov = totalTransactions > 0 ? Math.round(totalRevenue / totalTransactions) : 0;
+    const achievementPct =
+      targetRevenue > 0 ? Math.min(999, Math.round((totalRevenue / targetRevenue) * 100)) : 0;
+
+    res.json({
+      month,
+      total_transactions: totalTransactions,
+      total_revenue: totalRevenue,
+      time_trend: timeTrend,
+      category_comparison: {
+        retail_pouch: retailPouch,
+        bundle_box: bundleBox,
+        payment_method: paymentDist,
+        delivery_method: deliveryDist
+      },
+      top_products: topProducts,
+      data_mining: {
+        customer_segmentation: segmentation,
+        projection: {
+          daily_moving_avg: dailyMovingAvg,
+          projected_month_end_revenue: projectedMonthEndRevenue,
+          active_days: activeDays,
+          days_in_month: daysInMonth
+        },
+        market_basket: marketBasket
+      },
+      kpi: {
+        target_revenue: targetRevenue,
+        current_revenue: totalRevenue,
+        achievement_percentage: achievementPct,
+        average_order_value: aov,
+        completion_rate: completionRate
+      }
+    });
+  } catch (err) {
+    console.error('GET /api/admin/bi-analytics error:', err);
+    res.status(500).json({ error: 'Gagal memuat analitik BI' });
+  }
+});
+
 // GET /api/admin/orders
 router.get('/orders', async (_req, res) => {
   try {
