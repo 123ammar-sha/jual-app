@@ -44,10 +44,15 @@ const biMonth = ref(defaultMonthStr);
 const biTargetRevenue = ref(5000000);
 const biData = ref(null);
 const loadingBi = ref(false);
+const purchaseChartMode = ref('daily'); // 'daily' | 'monthly'
 const trendChartCanvas = ref(null);
 const categoryChartCanvas = ref(null);
+const monthlyForecastCanvas = ref(null);
+const purchaseBarCanvas = ref(null);
 let trendChartInstance = null;
 let categoryChartInstance = null;
+let monthlyForecastInstance = null;
+let purchaseBarInstance = null;
 const summary = ref({
   selected_date: '',
   online_revenue: 0,
@@ -231,6 +236,60 @@ function renderBiCharts() {
     categoryChartInstance.destroy();
     categoryChartInstance = null;
   }
+  if (monthlyForecastInstance) {
+    monthlyForecastInstance.destroy();
+    monthlyForecastInstance = null;
+  }
+  if (purchaseBarInstance) {
+    purchaseBarInstance.destroy();
+    purchaseBarInstance = null;
+  }
+
+  // Line Chart: Tren & Peramalan Penjualan Bulanan (#6B3E26 solid + #D4AF37 dashed)
+  if (monthlyForecastCanvas.value && biData.value.monthly) {
+    const actualMonths = biData.value.monthly;
+    const forecastMonths = biData.value.forecasting?.monthlyRevenueNext3Months || [];
+    const labels = [...actualMonths.map((m) => m.label), ...forecastMonths.map((m) => m.label)];
+    const actualData = [...actualMonths.map((m) => m.revenue), ...forecastMonths.map(() => null)];
+    const forecastData = [
+      ...actualMonths.map((_, idx) => (idx === actualMonths.length - 1 ? actualMonths[idx].revenue : null)),
+      ...forecastMonths.map((m) => m.revenue)
+    ];
+
+    monthlyForecastInstance = new Chart(monthlyForecastCanvas.value, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Omzet Aktual (Rp)',
+            data: actualData,
+            borderColor: '#6B3E26',
+            backgroundColor: 'rgba(107, 62, 38, 0.1)',
+            borderWidth: 2.5,
+            tension: 0.3,
+            spanGaps: false
+          },
+          {
+            label: 'Forecast 3 Bulan (Rp)',
+            data: forecastData,
+            borderColor: '#D4AF37',
+            borderDash: [6, 6],
+            borderWidth: 2.5,
+            tension: 0.3,
+            spanGaps: true
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false
+      }
+    });
+  }
+
+  // Bar Chart: Jumlah Pembelian (Harian 30 hari + 7 hari forecast / Bulanan)
+  renderPurchaseBarChart();
 
   if (trendChartCanvas.value) {
     const labels = biData.value.time_trend.map((t) => t.date.slice(5));
@@ -282,6 +341,41 @@ function renderBiCharts() {
         responsive: true,
         maintainAspectRatio: false
       }
+    });
+  }
+}
+
+function renderPurchaseBarChart() {
+  if (!biData.value || !purchaseBarCanvas.value) return;
+  if (purchaseBarInstance) {
+    purchaseBarInstance.destroy();
+    purchaseBarInstance = null;
+  }
+
+  if (purchaseChartMode.value === 'daily') {
+    const last30 = (biData.value.daily || []).slice(-30);
+    const next7 = biData.value.forecasting?.dailyOrdersNext7Days || [];
+    const labels = [...last30.map((d) => d.label.slice(5)), ...next7.map((d) => `${d.label.slice(5)}*`)];
+    const values = [...last30.map((d) => d.orders), ...next7.map((d) => d.orders)];
+    const colors = [...last30.map(() => '#6B3E26'), ...next7.map(() => '#D4AF37')];
+
+    purchaseBarInstance = new Chart(purchaseBarCanvas.value, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{ label: 'Jumlah Pesanan', data: values, backgroundColor: colors, borderRadius: 4 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+    });
+  } else {
+    const monthly = biData.value.monthly || [];
+    purchaseBarInstance = new Chart(purchaseBarCanvas.value, {
+      type: 'bar',
+      data: {
+        labels: monthly.map((m) => m.label),
+        datasets: [{ label: 'Jumlah Pesanan', data: monthly.map((m) => m.orders), backgroundColor: '#6B3E26', borderRadius: 4 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
     });
   }
 }
@@ -1202,6 +1296,74 @@ async function deletePickup(id) {
                 <canvas ref="categoryChartCanvas" />
               </div>
             </div>
+          </div>
+
+          <!-- Baris 2b: Forecasting Bulanan & Jumlah Pembelian (KingRoyal Brown-Gold) -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white border border-[#E5DEC9] rounded-2xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+              <h3 class="font-display text-lg font-bold text-[#6B3E26] mb-4">
+                Tren & Peramalan Penjualan Bulanan
+              </h3>
+              <div class="h-64">
+                <canvas ref="monthlyForecastCanvas" />
+              </div>
+            </div>
+
+            <div class="bg-white border border-[#E5DEC9] rounded-2xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h3 class="font-display text-lg font-bold text-[#6B3E26]">Jumlah Pembelian</h3>
+                <div class="flex gap-1.5 text-xs">
+                  <button
+                    type="button"
+                    @click="purchaseChartMode = 'daily'; renderPurchaseBarChart()"
+                    :class="[
+                      'px-3 py-1 rounded-lg font-bold border',
+                      purchaseChartMode === 'daily' ? 'bg-[#6B3E26] text-white border-[#6B3E26]' : 'bg-white text-[#6B3E26] border-[#E5DEC9]'
+                    ]"
+                  >
+                    Harian
+                  </button>
+                  <button
+                    type="button"
+                    @click="purchaseChartMode = 'monthly'; renderPurchaseBarChart()"
+                    :class="[
+                      'px-3 py-1 rounded-lg font-bold border',
+                      purchaseChartMode === 'monthly' ? 'bg-[#6B3E26] text-white border-[#6B3E26]' : 'bg-white text-[#6B3E26] border-[#E5DEC9]'
+                    ]"
+                  >
+                    Bulanan
+                  </button>
+                </div>
+              </div>
+              <div class="h-64">
+                <canvas ref="purchaseBarCanvas" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel Ringkasan K-Means Clustering -->
+          <div v-if="biData.clustering" class="bg-white border border-[#E5DEC9] rounded-2xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)] space-y-4">
+            <h3 class="font-display text-xl font-bold text-[#6B3E26]">Ringkasan K-Means Clustering (Pola Harian)</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+              <div class="bg-[#FDF8F2] border border-[#E5DEC9] rounded-xl p-4">
+                <span class="inline-block px-2.5 py-0.5 rounded-lg bg-stone-200 text-stone-800 font-bold uppercase mb-2">Sepi</span>
+                <p class="font-display text-2xl font-bold text-[#6B3E26] tabular-nums">{{ biData.clustering.Sepi.days }} Hari</p>
+                <p class="text-[#7D5236] mt-1 tabular-nums">Rata-rata: {{ biData.clustering.Sepi.avg_orders }} pesanan/hari</p>
+              </div>
+              <div class="bg-[#FDF8F2] border border-[#E5DEC9] rounded-xl p-4">
+                <span class="inline-block px-2.5 py-0.5 rounded-lg bg-[#F5EBE0] text-[#6B3E26] font-bold uppercase mb-2">Normal</span>
+                <p class="font-display text-2xl font-bold text-[#6B3E26] tabular-nums">{{ biData.clustering.Normal.days }} Hari</p>
+                <p class="text-[#7D5236] mt-1 tabular-nums">Rata-rata: {{ biData.clustering.Normal.avg_orders }} pesanan/hari</p>
+              </div>
+              <div class="bg-[#FDF8F2] border-2 border-[#D4AF37] rounded-xl p-4">
+                <span class="inline-block px-2.5 py-0.5 rounded-lg bg-[#D4AF37] text-white font-bold uppercase mb-2">Ramai</span>
+                <p class="font-display text-2xl font-bold text-[#6B3E26] tabular-nums">{{ biData.clustering.Ramai.days }} Hari</p>
+                <p class="text-[#7D5236] mt-1 tabular-nums">Rata-rata: {{ biData.clustering.Ramai.avg_orders }} pesanan/hari</p>
+              </div>
+            </div>
+            <p class="text-xs font-medium text-[#6B3E26] bg-[#F5EBE0] border border-[#E5DEC9] rounded-xl px-4 py-3">
+              <strong>Rekomendasi Stok:</strong> {{ biData.clustering.recommendation }}
+            </p>
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">

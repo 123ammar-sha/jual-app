@@ -419,11 +419,156 @@ router.get('/bi-analytics', async (req, res) => {
     const achievementPct =
       targetRevenue > 0 ? Math.min(999, Math.round((totalRevenue / targetRevenue) * 100)) : 0;
 
+    // 8. Agregasi Harian & Bulanan (PAID atau COMPLETED sepanjang waktu untuk K-Means & Forecasting)
+    const allValidRes = await query(
+      `SELECT total_amount,
+              TO_CHAR(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') AS day_label,
+              TO_CHAR(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM') AS month_label
+       FROM orders
+       WHERE payment_status = 'PAID' OR order_status = 'COMPLETED'
+       ORDER BY created_at ASC`
+    );
+
+    const dailyMap = new Map();
+    const monthlyMap = new Map();
+    for (const row of allValidRes.rows) {
+      const amt = Number(row.total_amount || 0);
+      if (!dailyMap.has(row.day_label)) dailyMap.set(row.day_label, { label: row.day_label, orders: 0, revenue: 0 });
+      const dEntry = dailyMap.get(row.day_label);
+      dEntry.orders += 1;
+      dEntry.revenue += amt;
+
+      if (!monthlyMap.has(row.month_label)) monthlyMap.set(row.month_label, { label: row.month_label, orders: 0, revenue: 0 });
+      const mEntry = monthlyMap.get(row.month_label);
+      mEntry.orders += 1;
+      mEntry.revenue += amt;
+    }
+
+    const daily = [...dailyMap.values()].sort((a, b) => a.label.localeCompare(b.label));
+    const monthly = [...monthlyMap.values()].sort((a, b) => a.label.localeCompare(b.label));
+
+    // K-Means Clustering (k=3) pada data harian (min-max normalized orders & revenue)
+    let clustering = {
+      Sepi: { days: 0, avg_orders: 0, avg_revenue: 0 },
+      Normal: { days: 0, avg_orders: 0, avg_revenue: 0 },
+      Ramai: { days: 0, avg_orders: 0, avg_revenue: 0 },
+      recommendation: 'Data transaksi masih terbatas (< 3 hari). Kumpulkan lebih banyak transaksi untuk rekomendasi stok otomatis.'
+    };
+
+    if (daily.length >= 3) {
+      const minO = Math.min(...daily.map((d) => d.orders));
+      const maxO = Math.max(...daily.map((d) => d.orders));
+      const minR = Math.min(...daily.map((d) => d.revenue));
+      const maxR = Math.max(...daily.map((d) => d.revenue));
+      const norm = (val, min, max) => (max === min ? 0.5 : (val - min) / (max - min));
+
+      const points = daily.map((d) => ({
+        ...d,
+        nx: norm(d.orders, minO, maxO),
+        ny: norm(d.revenue, minR, maxR)
+      }));
+
+      const sortedByRev = [...points].sort((a, b) => a.revenue - b.revenue);
+      let centroids = [
+        { nx: sortedByRev[0].nx, ny: sortedByRev[0].ny },
+        { nx: sortedByRev[Math.floor(sortedByRev.length / 2)].nx, ny: sortedByRev[Math.floor(sortedByRev.length / 2)].ny },
+        { nx: sortedByRev[sortedByRev.length - 1].nx, ny: sortedByRev[sortedByRev.length - 1].ny }
+      ];
+
+      let assignments = new Array(points.length).fill(0);
+      for (let iter = 0; iter < 15; iter++) {
+        for (let i = 0; i < points.length; i++) {
+          let bestC = 0;
+          let bestDist = Infinity;
+          for (let c = 0; c < 3; c++) {
+            const dist = (points[i].nx - centroids[c].nx) ** 2 + (points[i].ny - centroids[c].ny) ** 2;
+            if (dist < bestDist) {
+              bestDist = dist;
+              bestC = c;
+            }
+          }
+          assignments[i] = bestC;
+        }
+        for (let c = 0; c < 3; c++) {
+          const members = points.filter((_, idx) => assignments[idx] === c);
+          if (members.length > 0) {
+            centroids[c] = {
+              nx: members.reduce((s, m) => s + m.nx, 0) / members.length,
+              ny: members.reduce((s, m) => s + m.ny, 0) / members.length
+            };
+          }
+        }
+      }
+
+      const clusterGroups = [0, 1, 2].map((c) => {
+        const members = points.filter((_, idx) => assignments[idx] === c);
+        const avgRev = members.length > 0 ? members.reduce((s, m) => s + m.revenue, 0) / members.length : 0;
+        const avgOrd = members.length > 0 ? members.reduce((s, m) => s + m.orders, 0) / members.length : 0;
+        return { days: members.length, avg_orders: Math.round(avgOrd * 10) / 10, avg_revenue: Math.round(avgRev) };
+      });
+      clusterGroups.sort((a, b) => a.avg_revenue - b.avg_revenue);
+
+      clustering = {
+        Sepi: clusterGroups[0],
+        Normal: clusterGroups[1],
+        Ramai: clusterGroups[2],
+        recommendation: `Terdapat ${clusterGroups[2].days} hari kategori Ramai (rata-rata ${clusterGroups[2].avg_orders} pesanan/hari); disarankan menambah stok bahan & kemasan dari pemasok 1–2 hari sebelum pola hari ramai.`
+      };
+    }
+
+    // Linear Regression Forecasting (nilai minimum 0)
+    function linearRegressionPredict(values, stepsAhead) {
+      const n = values.length;
+      if (n === 0) return new Array(stepsAhead).fill(0);
+      if (n === 1) return new Array(stepsAhead).fill(Math.max(0, Math.round(values[0])));
+      let sumX = 0, sumY = 0, sumXY = 0, sumXX = 0;
+      for (let i = 0; i < n; i++) {
+        sumX += i;
+        sumY += values[i];
+        sumXY += i * values[i];
+        sumXX += i * i;
+      }
+      const denom = n * sumXX - sumX * sumX;
+      const slope = denom === 0 ? 0 : (n * sumXY - sumX * sumY) / denom;
+      const intercept = (sumY - slope * sumX) / n;
+      const preds = [];
+      for (let s = 0; s < stepsAhead; s++) {
+        preds.push(Math.max(0, Math.round(intercept + slope * (n + s))));
+      }
+      return preds;
+    }
+
+    const dailyPreds = linearRegressionPredict(daily.map((d) => d.orders), 7);
+    const lastDayStr = daily.length > 0 ? daily[daily.length - 1].label : new Date().toISOString().slice(0, 10);
+    const [ly, lm, ld] = lastDayStr.split('-').map(Number);
+    const dailyOrdersNext7Days = dailyPreds.map((orders, idx) => ({
+      label: new Date(Date.UTC(ly, lm - 1, ld + idx + 1)).toISOString().slice(0, 10),
+      orders
+    }));
+
+    const monthlyPreds = linearRegressionPredict(monthly.map((m) => m.revenue), 3);
+    const lastMonthStr = monthly.length > 0 ? monthly[monthly.length - 1].label : month;
+    const [my, mm] = lastMonthStr.split('-').map(Number);
+    const monthlyRevenueNext3Months = monthlyPreds.map((revenue, idx) => {
+      const d = new Date(Date.UTC(my, mm - 1 + idx + 1, 1));
+      return {
+        label: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`,
+        revenue
+      };
+    });
+
     res.json({
       month,
       total_transactions: totalTransactions,
       total_revenue: totalRevenue,
       time_trend: timeTrend,
+      daily,
+      monthly,
+      clustering,
+      forecasting: {
+        dailyOrdersNext7Days,
+        monthlyRevenueNext3Months
+      },
       category_comparison: {
         retail_pouch: retailPouch,
         bundle_box: bundleBox,
